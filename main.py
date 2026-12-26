@@ -24,93 +24,91 @@ def db():
 # ---------- AUTH ----------
 @app.get("/auth/login")
 async def login():
-    url = (
-        f"https://discord.com/api/oauth2/authorize"
-        f"?client_id={CLIENT_ID}"
-        f"&redirect_uri={REDIRECT_URI}"
-        f"&response_type=code"
-        f"&scope=identify%20guilds%20guilds.members.read"
+    return RedirectResponse(
+        f"https://discord.com/api/oauth2/authorize?client_id={CLIENT_ID}"
+        f"&redirect_uri={REDIRECT_URI}&response_type=code&scope=identify%20guilds%20guilds.members.read"
     )
-    return RedirectResponse(url)
 
 @app.get("/auth/callback")
 async def callback(request: Request, code: str = None):
     if not code:
         return HTMLResponse("No code", status_code=400)
     data = {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
-        "grant_type": "authorization_code",
-        "code": code,
-        "redirect_uri": REDIRECT_URI,
+        "client_id": CLIENT_ID, "client_secret": CLIENT_SECRET,
+        "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT_URI,
     }
     async with httpx.AsyncClient() as client:
-        r = await client.post("https://discord.com/api/oauth2/token", data=data)
-        token = r.json()
-        access_token = token.get("access_token")
-        if not access_token:
+        token = (await client.post("https://discord.com/api/oauth2/token", data=data)).json()
+        access = token.get("access_token")
+        if not access:
             return HTMLResponse(f"Token error: {token}", status_code=400)
-        headers = {"Authorization": f"Bearer {access_token}"}
+        headers = {"Authorization": f"Bearer {access}"}
         user = (await client.get("https://discord.com/api/users/@me", headers=headers)).json()
-        member = (await client.get(
-            f"https://discord.com/api/users/@me/guilds/{GUILD_ID}/member", headers=headers
-        )).json()
+        member = (await client.get(f"https://discord.com/api/users/@me/guilds/{GUILD_ID}/member", headers=headers)).json()
 
-    roles = member.get("roles", [])
-    allowed = [
+    allowed = {
         "1581720242755862630", "1581720244081401978", "1581720240683880518",
         "1581720238553174107", "1581720235743121509", "1582871733902516234"
-    ]
-    if not any(r in allowed for r in roles):
-        return HTMLResponse("Нет доступа. Нужна роль модератора/админа.", status_code=403)
+    }
+    if not any(r in allowed for r in member.get("roles", [])):
+        return HTMLResponse("Нет доступа", status_code=403)
 
     resp = RedirectResponse("/")
-    resp.set_cookie("discord_user", user.get("id", ""))
-    resp.set_cookie("discord_name", user.get("username", ""))
+    resp.set_cookie("discord_user", user["id"], httponly=True, samesite="lax")
     return resp
 
 # ---------- API ----------
+@app.get("/api/session")
+async def session(request: Request):
+    uid = request.cookies.get("discord_user")
+    return {"logged_in": bool(uid), "user_id": uid}
+
 @app.get("/api/stats")
 async def stats():
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT COUNT(*) FROM punishments"); punishments = cur.fetchone()[0]
-    cur.execute("SELECT COALESCE(SUM(warnings), 0) FROM users"); warns = cur.fetchone()[0] or 0
-    cur.execute("SELECT COUNT(*) FROM moderators"); moderators = cur.fetchone()[0]
-    cur.execute("SELECT COUNT(*) FROM users"); users = cur.fetchone()[0]
-    cur.close(); conn.close()
-    return {"punishments": punishments, "warns": warns, "moderators": moderators, "users": users}
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT COUNT(*) FROM punishments"); p = cur.fetchone()[0]
+    cur.execute("SELECT COALESCE(SUM(warnings),0) FROM users"); w = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM moderators"); m = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM users"); u = cur.fetchone()[0]
+    cur.close(); c.close()
+    return {"punishments": p, "warns": w, "moderators": m, "users": u}
 
 @app.get("/api/punishments")
 async def punishments(limit: int = 100):
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT id, user_id, moderator_id, rule, reason, action, created_at FROM punishments ORDER BY id DESC LIMIT %s", (limit,))
-    rows = cur.fetchall(); cur.close(); conn.close()
-    return [{"id": r[0], "user_id": r[1], "moderator_id": r[2], "rule": r[3], "reason": r[4], "action": r[5], "created_at": r[6]} for r in rows]
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT id,user_id,moderator_id,rule,reason,action,created_at FROM punishments ORDER BY id DESC LIMIT %s", (limit,))
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"id":x[0],"user_id":x[1],"moderator_id":x[2],"rule":x[3],"reason":x[4],"action":x[5],"created_at":x[6]} for x in r]
 
 @app.get("/api/moderators")
 async def moderators():
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT user_id, role, added_by, added_at FROM moderators")
-    rows = cur.fetchall(); cur.close(); conn.close()
-    return [{"user_id": r[0], "role": r[1], "added_by": r[2], "added_at": r[3]} for r in rows]
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT user_id,role,added_by,added_at FROM moderators")
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"user_id":x[0],"role":x[1],"added_by":x[2],"added_at":x[3]} for x in r]
 
-@app.get("/api/moderator-stats")
-async def moderator_stats():
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT user_id, role, promoted_at, last_promotion, total_punishments, warns_given, mutes_given, bans_given, nick_resets, last_punishment_at FROM moderator_stats ORDER BY total_punishments DESC")
-    rows = cur.fetchall(); cur.close(); conn.close()
-    return [{"user_id": r[0], "role": r[1], "promoted_at": r[2], "last_promotion": r[3], "total_punishments": r[4], "warns_given": r[5], "mutes_given": r[6], "bans_given": r[7], "nick_resets": r[8], "last_punishment_at": r[9]} for r in rows]
+@app.get("/api/me/{user_id}")
+async def me(user_id: str):
+    if not DISCORD_TOKEN:
+        return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
+    async with httpx.AsyncClient() as cl:
+        r = await cl.get(f"https://discord.com/api/users/{user_id}", headers={"Authorization": f"Bot {DISCORD_TOKEN}"})
+        if r.status_code != 200:
+            return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
+        u = r.json()
+        av = f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png"
+        return {"id": u["id"], "username": u.get("global_name") or u.get("username") or f"user_{u['id']}", "avatar": av}
 
 @app.get("/api/moderator/{user_id}")
 async def moderator_detail(user_id: str):
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT user_id, role, added_by, added_at FROM moderators WHERE user_id = %s", (user_id,))
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT user_id,role,added_by,added_at FROM moderators WHERE user_id=%s", (user_id,))
     m = cur.fetchone()
-    cur.execute("SELECT role, promoted_at, last_promotion, total_punishments, warns_given, mutes_given, bans_given, nick_resets, last_punishment_at FROM moderator_stats WHERE user_id = %s", (user_id,))
+    cur.execute("SELECT role,promoted_at,last_promotion,total_punishments,warns_given,mutes_given,bans_given,nick_resets,last_punishment_at FROM moderator_stats WHERE user_id=%s", (user_id,))
     s = cur.fetchone()
-    cur.execute("SELECT id, user_id, moderator_id, rule, reason, action, created_at FROM punishments WHERE moderator_id = %s ORDER BY id DESC LIMIT 50", (user_id,))
+    cur.execute("SELECT id,user_id,moderator_id,rule,reason,action,created_at FROM punishments WHERE moderator_id=%s ORDER BY id DESC LIMIT 50", (user_id,))
     puns = cur.fetchall()
-    cur.close(); conn.close()
+    cur.close(); c.close()
     if not m and not s:
         return {"error": "not found"}
     return {
@@ -126,51 +124,57 @@ async def moderator_detail(user_id: str):
         "bans_given": s[6] if s else 0,
         "nick_resets": s[7] if s else 0,
         "last_punishment_at": s[8] if s else None,
-        "punishments": [{"id": p[0], "user_id": p[1], "moderator_id": p[2], "rule": p[3], "reason": p[4], "action": p[5], "created_at": p[6]} for p in puns],
+        "punishments": [{"id":p[0],"user_id":p[1],"moderator_id":p[2],"rule":p[3],"reason":p[4],"action":p[5],"created_at":p[6]} for p in puns],
     }
-
-@app.post("/api/moderator/{user_id}/role")
-async def set_moderator_role(user_id: str, request: Request):
-    body = await request.json()
-    role = body.get("role")
-    conn = db(); cur = conn.cursor()
-    now = datetime.now().isoformat()
-    cur.execute(
-        "INSERT INTO moderators (user_id, role, added_by, added_at) VALUES (%s, %s, %s, %s) "
-        "ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, added_by = EXCLUDED.added_by, added_at = EXCLUDED.added_at",
-        (user_id, role, body.get("added_by", ""), now)
-    )
-    cur.execute("UPDATE moderator_stats SET role = %s, last_promotion = %s WHERE user_id = %s", (role, now, user_id))
-    conn.commit(); cur.close(); conn.close()
-    return {"ok": True}
 
 @app.get("/api/user/{user_id}")
 async def user(user_id: str):
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT user_id, coins, gold, energy, streak, xp, level, messages_count, warnings, married_to, family_id FROM users WHERE user_id = %s", (user_id,))
-    r = cur.fetchone(); cur.close(); conn.close()
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT user_id,coins,gold,energy,streak,xp,level,messages_count,warnings,married_to,family_id FROM users WHERE user_id=%s", (user_id,))
+    r = cur.fetchone(); cur.close(); c.close()
     if not r:
         return {"error": "not found"}
-    return {"user_id": r[0], "coins": r[1], "gold": r[2], "energy": r[3], "streak": r[4], "xp": r[5], "level": r[6], "messages_count": r[7], "warnings": r[8], "married_to": r[9], "family_id": r[10]}
+    return {"user_id":r[0],"coins":r[1],"gold":r[2],"energy":r[3],"streak":r[4],"xp":r[5],"level":r[6],"messages_count":r[7],"warnings":r[8],"married_to":r[9],"family_id":r[10]}
 
-@app.get("/api/me/{user_id}")
-async def me(user_id: str):
-    if not DISCORD_TOKEN:
-        return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
-    async with httpx.AsyncClient() as client:
-        r = await client.get(f"https://discord.com/api/users/{user_id}", headers={"Authorization": f"Bot {DISCORD_TOKEN}"})
-        if r.status_code != 200:
-            return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
-        u = r.json()
-        av = f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png"
-        return {"id": u["id"], "username": u.get("global_name") or u.get("username") or f"user_{u['id']}", "avatar": av}
+@app.post("/api/moderator/{user_id}/role")
+async def set_role(user_id: str, request: Request):
+    body = await request.json()
+    role = body.get("role")
+    c = db(); cur = c.cursor()
+    now = datetime.now().isoformat()
+    cur.execute("INSERT INTO moderators (user_id,role,added_by,added_at) VALUES (%s,%s,%s,%s) "
+                "ON CONFLICT (user_id) DO UPDATE SET role=EXCLUDED.role, added_at=EXCLUDED.added_at",
+                (user_id, role, body.get("added_by",""), now))
+    cur.execute("UPDATE moderator_stats SET role=%s, last_promotion=%s WHERE user_id=%s", (role, now, user_id))
+    c.commit(); cur.close(); c.close()
+    return {"ok": True}
 
-@app.get("/api/audit")
-async def audit(limit: int = 100):
-    conn = db(); cur = conn.cursor()
-    cur.execute("SELECT id, user_id, moderator_id, rule, reason, action, created_at FROM punishments ORDER BY id DESC LIMIT %s", (limit,))
-    rows = cur.fetchall(); cur.close(); conn.close()
-    return [{"id": r[0], "user_id": r[1], "moderator_id": r[2], "rule": r[3], "reason": r[4], "action": r[5], "created_at": r[6]} for r in rows]
+@app.get("/api/search/{q}")
+async def search(q: str):
+    """Поиск по Discord ID или по имени."""
+    c = db(); cur = c.cursor()
+    if q.isdigit():
+        cur.execute("SELECT user_id,coins,gold,energy,level,xp,messages_count,warnings FROM users WHERE user_id=%s", (q,))
+        r = cur.fetchone(); cur.close(); c.close()
+        if not r:
+            return {"results": []}
+        return {"results": [{"user_id": r[0], "coins": r[1], "gold": r[2], "energy": r[3], "level": r[4], "xp": r[5], "messages_count": r[6], "warnings": r[7]}]}
+
+    # поиск по имени — берём всех, потом фильтруем через Discord API
+    cur.execute("SELECT user_id FROM users")
+    ids = [x[0] for x in cur.fetchall()]
+    cur.close(); c.close()
+    results = []
+    async with httpx.AsyncClient() as cl:
+        for uid in ids[:200]:
+            r = await cl.get(f"https://discord.com/api/users/{uid}", headers={"Authorization": f"Bot {DISCORD_TOKEN}"})
+            if r.status_code != 200:
+                continue
+            u = r.json()
+            name = (u.get("global_name") or u.get("username") or "").lower()
+            if q.lower() in name:
+                results.append({"user_id": uid, "username": u.get("global_name") or u.get("username"), "avatar": f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png"})
+    return {"results": results[:20]}
 
 # ---------- FRONT ----------
 @app.get("/", response_class=HTMLResponse)
