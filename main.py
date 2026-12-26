@@ -10,8 +10,9 @@ load_dotenv()
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")
 GUILD_ID = os.getenv("GUILD_ID")
-REDIRECT_URI = os.getenv("REDIRECT_URI", "https://pulse-site.onrender.com/auth/callback")
+REDIRECT_URI = os.getenv("REDIRECT_URI", "https://pulse-site-3gx3.onrender.com/auth/callback")
 DATABASE_URL = os.getenv("DATABASE_URL")
+DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 
 app = FastAPI()
 
@@ -124,6 +125,53 @@ async def user(user_id: str):
         "xp": r[5], "level": r[6], "messages_count": r[7], "warnings": r[8],
         "married_to": r[9], "family_id": r[10]
     }
+
+@app.get("/api/me/{user_id}")
+async def me(user_id: str):
+    if not DISCORD_TOKEN:
+        return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
+    async with httpx.AsyncClient() as client:
+        r = await client.get(
+            f"https://discord.com/api/users/{user_id}",
+            headers={"Authorization": f"Bot {DISCORD_TOKEN}"}
+        )
+        if r.status_code != 200:
+            return {"id": user_id, "username": f"user_{user_id}", "avatar": "https://cdn.discordapp.com/embed/avatars/0.png"}
+        u = r.json()
+        av = f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else f"https://cdn.discordapp.com/embed/avatars/0.png"
+        return {"id": u["id"], "username": u.get("global_name") or u.get("username") or f"user_{u['id']}", "avatar": av}
+
+@app.get("/api/audit")
+async def audit(limit: int = 100):
+    conn = db(); cur = conn.cursor()
+    cur.execute(
+        "SELECT id, user_id, moderator_id, rule, reason, action, created_at "
+        "FROM punishments ORDER BY id DESC LIMIT %s", (limit,)
+    )
+    rows = cur.fetchall()
+    cur.close(); conn.close()
+    return [
+        {"id": r[0], "user_id": r[1], "moderator_id": r[2], "rule": r[3],
+         "reason": r[4], "action": r[5], "created_at": r[6]}
+        for r in rows
+    ]
+
+@app.get("/api/moderator-stats")
+async def moderator_stats():
+    conn = db(); cur = conn.cursor()
+    cur.execute(
+        "SELECT user_id, role, promoted_at, last_promotion, total_punishments, "
+        "warns_given, mutes_given, bans_given, nick_resets, last_punishment_at "
+        "FROM moderator_stats ORDER BY total_punishments DESC"
+    )
+    rows = cur.fetchall()
+    cur.close(); conn.close()
+    return [
+        {"user_id": r[0], "role": r[1], "promoted_at": r[2], "last_promotion": r[3],
+         "total_punishments": r[4], "warns_given": r[5], "mutes_given": r[6],
+         "bans_given": r[7], "nick_resets": r[8], "last_punishment_at": r[9]}
+        for r in rows
+    ]
 
 # ---------- FRONT ----------
 @app.get("/", response_class=HTMLResponse)
