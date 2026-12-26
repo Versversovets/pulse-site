@@ -4,26 +4,28 @@
 <meta charset="UTF-8">
 <title>Pulse — Панель модерации</title>
 <style>
+  @keyframes snow { 0% { background-position: 0 0, 0 0, 0 0; } 100% { background-position: 500px 1000px, 400px 400px, 300px 300px; } }
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif;
     color: #e8e8ee; min-height: 100vh; display: flex;
     background:
-      radial-gradient(circle at 15% 0%, rgba(120,80,255,0.18) 0%, transparent 40%),
-      radial-gradient(circle at 85% 10%, rgba(255,70,120,0.14) 0%, transparent 40%),
+      radial-gradient(circle at 15% 0%, rgba(120,80,255,0.25) 0%, transparent 40%),
+      radial-gradient(circle at 85% 10%, rgba(255,70,120,0.2) 0%, transparent 40%),
       #0e0e12;
-    background-attachment: fixed;
   }
-  .sidebar {
-    width: 240px; min-height: 100vh; background: #121218;
-    border-right: 1px solid #23232e; padding: 18px 12px;
-    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  body::before {
+    content: ""; position: fixed; inset: 0;
+    background-image: url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png"),
+                      url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png"),
+                      url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png");
+    background-size: 400px, 300px, 200px;
+    animation: snow 10s linear infinite;
+    pointer-events: none; opacity: 0.3; z-index: 0;
   }
+  .sidebar { width: 240px; min-height: 100vh; background: #121218; border-right: 1px solid #23232e; padding: 18px 12px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 2; }
   .logo { font-size: 20px; font-weight: 700; margin-bottom: 25px; color: #e8e8ee; padding-left: 6px; }
-  .nav-item {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px;
-    cursor: pointer; color: #8a8a9a; font-size: 14px; margin-bottom: 3px;
-  }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: #8a8a9a; font-size: 14px; margin-bottom: 3px; }
   .nav-item:hover { background: #1c1c26; color: #e8e8ee; }
   .nav-item.active { background: #232334; color: #fff; }
   .sidebar-bottom { margin-top: auto; padding-top: 12px; border-top: 1px solid #23232e; }
@@ -33,16 +35,11 @@
   .cabinet .name { font-weight: 600; font-size: 14px; }
   .cabinet .sub { color: #8a8a9a; font-size: 12px; }
 
-  .main { flex: 1; padding: 28px 36px; max-width: 1300px; }
-  h1 { font-size: 24px; margin: 0 0 6px 0; font-weight: 700;
-       background: linear-gradient(90deg, #b78cff, #ff6b9d);
-       -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .main { flex: 1; padding: 28px 36px; max-width: 1300px; position: relative; z-index: 1; }
+  h1 { font-size: 24px; margin: 0 0 6px 0; font-weight: 700; background: linear-gradient(90deg, #b78cff, #ff6b9d); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .subtitle { color: #8a8a9a; font-size: 13px; margin-bottom: 22px; }
   .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-  .card {
-    background: #181822; padding: 16px 18px; border-radius: 10px; min-width: 150px;
-    border: 1px solid #23232e;
-  }
+  .card { background: #181822; padding: 16px 18px; border-radius: 10px; min-width: 150px; border: 1px solid #23232e; }
   .card b { font-size: 24px; color: #fff; display: block; margin-top: 5px; }
   .card .label { font-size: 12px; color: #8a8a9a; text-transform: uppercase; letter-spacing: 0.5px; }
   table { width: 100%; border-collapse: collapse; background: #14141c; border-radius: 10px; overflow: hidden; border: 1px solid #23232e; }
@@ -52,10 +49,7 @@
   .user { display: flex; align-items: center; gap: 10px; }
   .user img { width: 30px; height: 30px; border-radius: 50%; }
   .user span { font-weight: 500; color: #e8e8ee; }
-  .btn {
-    display: inline-block; padding: 10px 18px; background: #4a4aff; color: #fff;
-    border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; border: none; cursor: pointer;
-  }
+  .btn { display: inline-block; padding: 10px 18px; background: #4a4aff; color: #fff; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; border: none; cursor: pointer; }
   .btn:hover { background: #5a5aff; }
   .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; }
   .badge-ban { background: #3a1a1a; color: #ff6b6b; }
@@ -63,19 +57,10 @@
   .badge-warn { background: #1a2a3a; color: #6bb6ff; }
   .badge-nick { background: #2a1a3a; color: #c48cff; }
   .search-box { display: flex; gap: 8px; margin-bottom: 15px; }
-  .search-box input {
-    flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #23232e;
-    background: #14141c; color: #e8e8ee; font-size: 14px; outline: none;
-  }
+  .search-box input { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #23232e; background: #14141c; color: #e8e8ee; font-size: 14px; outline: none; }
   .search-box input:focus { border-color: #4a4aff; }
-  .search-box button {
-    padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;
-    background: #4a4aff; color: #fff; font-size: 14px;
-  }
-  .profile-card {
-    background: #14141c; border-radius: 10px; padding: 18px; border: 1px solid #23232e;
-    display: flex; gap: 16px; align-items: center;
-  }
+  .search-box button { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; background: #4a4aff; color: #fff; font-size: 14px; }
+  .profile-card { background: #14141c; border-radius: 10px; padding: 18px; border: 1px solid #23232e; display: flex; gap: 16px; align-items: center; }
   .profile-card img { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #3a3a5a; }
   .profile-card .info { flex: 1; }
   .profile-card .info b { font-size: 17px; }
@@ -83,7 +68,7 @@
   .profile-card .stats span b { color: #fff; }
 
   .mod-card { background: #14141c; border-radius: 12px; padding: 20px; border: 1px solid #23232e; display: flex; gap: 22px; flex-wrap: wrap; }
-  .mod-left { width: 300px; }
+  .mod-left { width: 320px; }
   .mod-left img { width: 72px; height: 72px; border-radius: 50%; border: 2px solid #3a3a5a; display: block; margin-bottom: 10px; }
   .mod-left .mname { font-size: 18px; font-weight: 700; }
   .mod-left .mrole { color: #9aa0b4; font-size: 13px; margin-top: 3px; }
@@ -101,6 +86,23 @@
   .mod-mini:hover { background: #1c1c26; }
   .mod-mini img { width: 30px; height: 30px; border-radius: 50%; }
   .mod-mini .n { font-size: 14px; font-weight: 500; }
+
+  /* STYLE FOR MOD PANELS (2nd screenshot) */
+  .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .roster-card { background: #181822; border: 1px solid #23232e; border-radius: 12px; padding: 16px 14px 16px 18px; position: relative; overflow: hidden; }
+  .roster-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe, #4a4aff); }
+  .roster-card .rc-top { display: flex; gap: 12px; align-items: center; }
+  .roster-card img { width: 58px; height: 58px; border-radius: 50%; border: 2px solid #2a2a3a; object-fit: cover; }
+  .roster-card .rc-name { font-size: 16px; font-weight: 700; color: #fff; }
+  .roster-card .rc-role { font-size: 12px; color: #8a8a9a; margin-top: 2px; }
+  .roster-card .rc-links { margin-top: 12px; font-size: 12px; color: #8a8a9a; }
+  .roster-card .rc-links span { margin-right: 8px; }
+  .roster-card .rc-links a { color: #7b6cff; text-decoration: none; }
+  .roster-card .rc-links a:hover { text-decoration: underline; }
+  .roster-section-title { font-size: 15px; font-weight: 700; margin: 26px 0 10px 0; color: #fff; }
+  .roster-section-title.red { color: #ff3b3b; }
+  .roster-section-title.yellow { color: #ffe14d; }
+  .roster-section-title.cyan { color: #43d9ff; }
 </style>
 </head>
 <body>
@@ -110,6 +112,7 @@
   <div class="nav-item active" data-sec="main" onclick="openSection('main')">Главная</div>
   <div class="nav-item" data-sec="pun" onclick="openSection('pun')">Наказания</div>
   <div class="nav-item" data-sec="mods" onclick="openSection('mods')">Модераторы</div>
+  <div class="nav-item" data-sec="roster" onclick="openSection('roster')">Состав модерации</div>
   <div class="nav-item" data-sec="audit" onclick="openSection('audit')">Журнал аудита</div>
   <div class="nav-item" data-sec="search" onclick="openSection('search')">Поиск</div>
   <div class="sidebar-bottom">
@@ -144,6 +147,12 @@
       <div class="subtitle">Иерархия администрации</div>
       <div id="mods-list"></div>
       <div id="mod-detail" style="margin-top:20px"></div>
+    </div>
+
+    <div class="section" id="sec-roster">
+      <h1>Состав модерации</h1>
+      <div class="subtitle">Все участники команды</div>
+      <div id="roster-content"></div>
     </div>
 
     <div class="section" id="sec-audit">
@@ -189,6 +198,7 @@ function openSection(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.sec === name));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
   if (name === 'mods') loadModerators();
+  if (name === 'roster') loadRoster();
   if (name === 'cabinet') loadCabinet();
 }
 
@@ -269,15 +279,39 @@ async function showModerator(userId) {
     <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
   </tr>`));
 
+  const dateVal = (iso) => iso ? iso.slice(0, 16) : "";
   const editBlock = canEdit ? `<div style="margin-top:14px">
     <b>Редактировать профиль</b><br>
     <label style="font-size:12px;color:#8a8a9a">Должность</label>
     <select id="role-select" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
       ${RANKS.map(r => `<option ${r===d.role?'selected':''}>${r}</option>`).join("")}
     </select>
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Дата назначения</label>
+    <input type="datetime-local" id="promoted-input" value="${dateVal(d.promoted_at)}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Дата повышения</label>
+    <input type="datetime-local" id="promotion-input" value="${dateVal(d.last_promotion)}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Всего наказаний</label>
+    <input type="number" id="total-input" value="${d.total_punishments}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Предупреждений</label>
+    <input type="number" id="warns-input" value="${d.warns_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Мутов</label>
+    <input type="number" id="mutes-input" value="${d.mutes_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Банов</label>
+    <input type="number" id="bans-input" value="${d.bans_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Сбросов ника</label>
+    <input type="number" id="nicks-input" value="${d.nick_resets}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+
     <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Заметка</label>
     <textarea id="note-input" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e;min-height:60px">${d.note || ''}</textarea>
-    <button class="btn" style="margin-top:10px;width:100%" onclick="saveRole('${userId}')">Сохранить</button>
+
+    <button class="btn" style="margin-top:10px;width:100%" onclick="saveModerator('${userId}')">Сохранить</button>
   </div>` : "";
 
   document.getElementById("mod-detail").innerHTML = `
@@ -304,14 +338,48 @@ async function showModerator(userId) {
     </div>`;
 }
 
-async function saveRole(userId) {
-  const role = document.getElementById("role-select").value;
-  const note = document.getElementById("note-input").value;
+async function saveModerator(userId) {
+  const payload = {
+    role: document.getElementById("role-select").value,
+    promoted_at: document.getElementById("promoted-input").value || null,
+    last_promotion: document.getElementById("promotion-input").value || null,
+    total_punishments: parseInt(document.getElementById("total-input").value) || 0,
+    warns_given: parseInt(document.getElementById("warns-input").value) || 0,
+    mutes_given: parseInt(document.getElementById("mutes-input").value) || 0,
+    bans_given: parseInt(document.getElementById("bans-input").value) || 0,
+    nick_resets: parseInt(document.getElementById("nicks-input").value) || 0,
+    note: document.getElementById("note-input").value
+  };
   await fetch(`/api/moderator/${userId}/update`, {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({ role, note })
+    body: JSON.stringify(payload)
   });
   showModerator(userId);
+}
+
+async function loadRoster() {
+  const list = await (await fetch("/api/moderators")).json();
+  const groups = {
+    "Руководители Discord сервера": { roles: ["Руководитель сообществом", "Зам. Руководителя сообществом"], color: "#e0e0e0", cls: "" },
+    "Технический блок сервера": { roles: ["Специальный Модератор", "Главный Модератор", "Заместитель Главного Модератора", "Куратор Модерации", "Старший Модератор", "Модератор"], color: "#ffe14d", cls: "yellow" }
+  };
+  let html = "";
+  for (const [title, cfg] of Object.entries(groups)) {
+    html += `<div class="roster-section-title ${cfg.cls}">${title}</div><div class="roster-grid">`;
+    for (const m of list.filter(x => cfg.roles.includes(x.role))) {
+      const u = await getUser(m.user_id);
+      const stripe = m.role === "Руководитель сообществом" || m.role === "Зам. Руководителя сообществом" ? "#ff3b3b" : "#ffe14d";
+      html += `<div class="roster-card" style="--stripe:${stripe};cursor:pointer" onclick="openSection('mods');showModerator('${m.user_id}')">
+        <div class="rc-top">
+          <img src="${u.avatar}">
+          <div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div>
+        </div>
+        <div class="rc-links"><span>ID: ${m.user_id}</span></div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  document.getElementById("roster-content").innerHTML = html || "<div style='color:#8a8a9a'>Нет модераторов</div>";
 }
 
 async function loadCabinet() {
