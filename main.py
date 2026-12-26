@@ -31,8 +31,7 @@ def ensure_schema():
         try:
             cur.execute(sql)
         except Exception as e:
-            print("schema:", e)
-            c.rollback()
+            print("schema:", e); c.rollback()
     c.commit(); cur.close(); c.close()
 
 # ---------- AUTH ----------
@@ -151,8 +150,7 @@ async def user(user_id: str):
     c = db(); cur = c.cursor()
     cur.execute(
         "SELECT user_id,coins,gold,energy,streak,xp,level,messages_count,warnings,married_to,family_id,"
-        "profile_comment,profile_avatar,profile_banner "
-        "FROM users WHERE user_id=%s", (user_id,)
+        "profile_comment,profile_avatar,profile_banner FROM users WHERE user_id=%s", (user_id,)
     )
     r = cur.fetchone()
     if not r:
@@ -197,7 +195,6 @@ async def update_moderator(user_id: str, request: Request):
     mutes = body.get("mutes_given")
     bans = body.get("bans_given")
     nicks = body.get("nick_resets")
-
     c = db(); cur = c.cursor()
     now = datetime.now().isoformat()
     cur.execute(
@@ -261,7 +258,6 @@ async def audit(limit: int = 50):
             "username": u.get("username") or u.get("global_name") or f"user_{uid}",
             "avatar": f"https://cdn.discordapp.com/avatars/{uid}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png",
             "target_id": (e.get("options") or {}).get("id"),
-            "changes": e.get("changes", []),
             "reason": e.get("reason"),
         })
     return {"entries": entries}
