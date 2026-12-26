@@ -722,3 +722,228 @@ tbody tr:hover {
 </div>
 
 <script>
+const $ = id => document.getElementById(id);
+
+async function api(url) {
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error("Ошибка HTTP " + response.status);
+    }
+
+    return await response.json();
+}
+
+function openPage(page) {
+    document.querySelectorAll(".page").forEach(el => {
+        el.classList.toggle("active", el.id === page);
+    });
+
+    document.querySelectorAll(".nav-item").forEach(el => {
+        el.classList.toggle("active", el.dataset.page === page);
+    });
+
+    if (page === "dashboard") loadDashboard();
+    if (page === "punishments") loadPunishments();
+    if (page === "moderators") loadModerators();
+}
+
+document.querySelectorAll(".nav-item").forEach(el => {
+    el.addEventListener("click", () => {
+        openPage(el.dataset.page);
+    });
+});
+
+function addRow(body, values) {
+    const row = document.createElement("tr");
+
+    values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "—";
+        row.appendChild(cell);
+    });
+
+    body.appendChild(row);
+}
+
+function formatDate(value) {
+    if (!value) return "—";
+
+    const date = new Date(value);
+    return isNaN(date) ? value : date.toLocaleString("ru-RU");
+}
+
+async function loadDashboard() {
+    try {
+        const stats = await api("/api/stats");
+
+        $("stats-cards").replaceChildren();
+
+        const cards = [
+            ["Наказания", stats.punishments],
+            ["Предупреждения", stats.warns],
+            ["Модераторы", stats.moderators],
+            ["Пользователи", stats.users]
+        ];
+
+        cards.forEach(([name, value]) => {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const label = document.createElement("div");
+            label.className = "card-title";
+            label.textContent = name;
+
+            const number = document.createElement("h1");
+            number.textContent = value;
+
+            card.append(label, number);
+            $("stats-cards").appendChild(card);
+        });
+
+        const list = await api("/api/punishments?limit=10");
+        const body = $("recent-punishments");
+        body.replaceChildren();
+
+        list.forEach(p => {
+            addRow(body, [
+                p.id,
+                p.user_id,
+                p.moderator_id,
+                p.action,
+                formatDate(p.created_at)
+            ]);
+        });
+
+    } catch (error) {
+        console.error(error);
+        $("stats-cards").textContent = "Ошибка загрузки статистики";
+    }
+}
+
+let punishments = [];
+
+function renderPunishments() {
+    const query = $("punishment-search").value.toLowerCase();
+    const body = $("punishments-body");
+    body.replaceChildren();
+
+    punishments.filter(p =>
+        String(p.user_id).includes(query) ||
+        String(p.id).includes(query) ||
+        String(p.rule).toLowerCase().includes(query)
+    ).forEach(p => {
+        addRow(body, [
+            p.id,
+            p.user_id,
+            p.moderator_id,
+            p.rule,
+            p.action,
+            formatDate(p.created_at)
+        ]);
+    });
+}
+
+async function loadPunishments() {
+    try {
+        punishments = await api("/api/punishments");
+        renderPunishments();
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+$("punishment-search").addEventListener("input", renderPunishments);
+
+async function loadModerators() {
+    try {
+        const list = await api("/api/moderators");
+        const body = $("moderators-body");
+        body.replaceChildren();
+
+        list.forEach(m => {
+            addRow(body, [
+                m.user_id,
+                m.role,
+                m.added_by,
+                formatDate(m.added_at)
+            ]);
+        });
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+$("user-search-form").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const id = $("user-id").value.trim();
+    const result = $("user-result");
+
+    if (!/^\d+$/.test(id)) {
+        result.textContent = "Введи правильный Discord ID";
+        return;
+    }
+
+    try {
+        const user = await api("/api/user/" + id);
+
+        result.replaceChildren();
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const fields = [
+            ["Discord ID", user.user_id],
+            ["Уровень", user.level],
+            ["Опыт", user.xp],
+            ["Монеты", user.coins],
+            ["Золото", user.gold],
+            ["Энергия", user.energy],
+            ["Сообщения", user.messages_count],
+            ["Предупреждения", user.warnings],
+            ["Семья", user.family_name]
+        ];
+
+        fields.forEach(([name, value]) => {
+            const line = document.createElement("p");
+            line.textContent = name + ": " + (value ?? "—");
+            card.appendChild(line);
+        });
+
+        result.appendChild(card);
+    } catch (error) {
+        result.textContent = "Ошибка загрузки пользователя";
+    }
+});
+
+$("code-form").addEventListener("submit", event => {
+    event.preventDefault();
+
+    $("login-error").textContent =
+        "Вход по коду пока не подключён.";
+});
+
+async function init() {
+    try {
+        const session = await api("/api/session");
+
+        if (session.logged_in) {
+            $("login-screen").style.display = "none";
+            $("panel").style.display = "block";
+
+            $("profile-name").textContent =
+                "ID: " + session.user_id;
+
+            openPage("dashboard");
+        }
+    } catch (error) {
+        console.error("Ошибка загрузки:", error);
+    }
+}
+
+init();
+</script>
+
+</body>
+</html>
