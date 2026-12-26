@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <title>Pulse — Панель модерации</title>
 <style>
-  @keyframes snow { 0% { background-position: 0 0, 0 0, 0 0; } 100% { background-position: 500px 1000px, 400px 400px, 300px 300px; } }
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif;
@@ -13,23 +12,26 @@
       radial-gradient(circle at 15% 0%, rgba(120,80,255,0.25) 0%, transparent 40%),
       radial-gradient(circle at 85% 10%, rgba(255,70,120,0.2) 0%, transparent 40%),
       #0e0e12;
+    overflow-x: hidden;
   }
-  body::before {
-    content: ""; position: fixed; inset: 0;
-    background-image: url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png"),
-                      url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png"),
-                      url("https://s3-us-west-2.amazonaws.com/s.cdpn.io/191814/snow.png");
-    background-size: 400px, 300px, 200px;
-    animation: snow 10s linear infinite;
-    pointer-events: none; opacity: 0.35; z-index: 0;
+
+  /* СНЕЖИНКИ */
+  .snowflake {
+    position: fixed; top: -10px; color: #fff; opacity: 0.8;
+    animation: fall linear infinite; pointer-events: none; z-index: 0;
+    user-select: none;
   }
+  @keyframes fall {
+    to { transform: translateY(105vh) rotate(360deg); }
+  }
+
   .sidebar { width: 240px; min-height: 100vh; background: #121218; border-right: 1px solid #23232e; padding: 18px 12px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 2; }
   .logo { font-size: 20px; font-weight: 700; margin-bottom: 25px; color: #e8e8ee; padding-left: 6px; }
-  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: #8a8a9a; font-size: 14px; margin-bottom: 3px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: #8a8a9a; font-size: 14px; margin-bottom: 3px; transition: all 0.15s; }
   .nav-item:hover { background: #1c1c26; color: #e8e8ee; }
   .nav-item.active { background: #232334; color: #fff; }
   .sidebar-bottom { margin-top: auto; padding-top: 12px; border-top: 1px solid #23232e; }
-  .cabinet { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+  .cabinet { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; transition: background 0.15s; }
   .cabinet:hover { background: #1c1c26; }
   .cabinet img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #3a3a5a; }
   .cabinet .name { font-weight: 600; font-size: 14px; }
@@ -80,30 +82,47 @@
 
   .section { display: none; }
   .section.active { display: block; }
-  .hierarchy-title { font-size: 14px; color: #8a8a9a; margin: 20px 0 10px 0; font-weight: 600; }
-  .hierarchy-list { display: flex; gap: 10px; flex-wrap: wrap; }
-  .mod-mini { background: #181822; border: 1px solid #23232e; border-radius: 8px; padding: 10px 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; min-width: 180px; }
-  .mod-mini:hover { background: #1c1c26; }
-  .mod-mini img { width: 30px; height: 30px; border-radius: 50%; }
-  .mod-mini .n { font-size: 14px; font-weight: 500; }
 
-  .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-  .roster-card { background: #181822; border: 1px solid #23232e; border-radius: 12px; padding: 16px 14px 16px 18px; position: relative; overflow: hidden; }
-  .roster-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe, #4a4aff); }
-  .roster-card .rc-top { display: flex; gap: 12px; align-items: center; }
-  .roster-card img { width: 58px; height: 58px; border-radius: 50%; border: 2px solid #2a2a3a; object-fit: cover; }
-  .roster-card .rc-name { font-size: 16px; font-weight: 700; color: #fff; }
-  .roster-card .rc-role { font-size: 12px; color: #8a8a9a; margin-top: 2px; }
-  .roster-card .rc-links { margin-top: 12px; font-size: 12px; color: #8a8a9a; }
-  .roster-section-title { font-size: 15px; font-weight: 700; margin: 26px 0 10px 0; color: #fff; }
-  .roster-section-title.red { color: #ff3b3b; }
-  .roster-section-title.yellow { color: #ffe14d; }
-  .roster-section-title.cyan { color: #43d9ff; }
-  .banner-preview { width: 100%; height: 140px; object-fit: cover; border-radius: 10px; background: #181822; margin-bottom: 12px; }
-  .audit-card { background: #14141c; border: 1px solid #23232e; border-radius: 10px; padding: 12px 16px; margin-bottom: 8px; display: flex; gap: 12px; align-items: center; }
-  .audit-card img { width: 32px; height: 32px; border-radius: 50%; }
-  .audit-card .a-text { flex: 1; font-size: 14px; }
-  .audit-card .a-time { color: #8a8a9a; font-size: 12px; }
+  /* СОСТАВ МОДЕРАЦИИ */
+  .hierarchy-list { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .roster-card {
+    background: #181822; border: 1px solid #23232e; border-radius: 14px;
+    padding: 16px 16px 16px 20px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; gap: 12px; min-width: 240px; flex: 1 1 240px;
+    cursor: pointer; transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .roster-card::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: var(--stripe, #4a4aff); transition: width 0.25s ease;
+  }
+  .roster-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(178, 102, 255, 0.6);
+    box-shadow: 0 0 18px rgba(178, 102, 255, 0.35), 0 0 36px rgba(120, 80, 255, 0.25);
+  }
+  .roster-card:hover::before { width: 6px; }
+  .roster-card::after {
+    content: ""; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: conic-gradient(from 0deg, transparent, rgba(178,102,255,0.15), transparent);
+    opacity: 0; transition: opacity 0.25s ease; animation: spin 6s linear infinite;
+    pointer-events: none;
+  }
+  .roster-card:hover::after { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .rc-top { display: flex; gap: 12px; align-items: center; }
+  .rc-top img { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #2a2a3a; object-fit: cover; }
+  .rc-name { font-size: 16px; font-weight: 700; color: #fff; }
+  .rc-role { font-size: 12px; color: #8a8a9a; margin-top: 2px; }
+  .rc-id { font-size: 11px; color: #5a5a6a; }
+
+  .roster-header {
+    display: flex; align-items: center; gap: 10px; margin: 22px 0 6px 0;
+    font-size: 16px; font-weight: 700; color: #fff;
+  }
+  .roster-header .rank-num {
+    width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: #232334; color: #b78cff; font-size: 13px;
+  }
 </style>
 </head>
 <body>
@@ -112,7 +131,6 @@
   <div class="logo">Pulse</div>
   <div class="nav-item active" data-sec="main" onclick="openSection('main')">Главная</div>
   <div class="nav-item" data-sec="pun" onclick="openSection('pun')">Наказания</div>
-  <div class="nav-item" data-sec="mods" onclick="openSection('mods')">Модераторы</div>
   <div class="nav-item" data-sec="roster" onclick="openSection('roster')">Состав модерации</div>
   <div class="nav-item" data-sec="audit" onclick="openSection('audit')">Журнал аудита</div>
   <div class="nav-item" data-sec="search" onclick="openSection('search')">Поиск</div>
@@ -143,16 +161,9 @@
       <table><thead><tr><th>ID</th><th>Нарушитель</th><th>Модератор</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead><tbody id="pun-body"></tbody></table>
     </div>
 
-    <div class="section" id="sec-mods">
-      <h1>Модераторы</h1>
-      <div class="subtitle">Иерархия администрации</div>
-      <div id="mods-list"></div>
-      <div id="mod-detail" style="margin-top:20px"></div>
-    </div>
-
     <div class="section" id="sec-roster">
       <h1>Состав модерации</h1>
-      <div class="subtitle">Все участники команды</div>
+      <div class="subtitle">Иерархия администрации</div>
       <div id="roster-content"></div>
     </div>
 
@@ -182,23 +193,36 @@
 
 <script>
 const userCache = {};
-const RANKS = [
-  "Специальный Модератор",
-  "Зам. Руководителя сообществом",
-  "Руководитель сообществом",
-  "Главный Модератор",
-  "Заместитель Главного Модератора",
-  "Куратор Модерации",
-  "Старший Модератор",
-  "Модератор"
+// ИЕРАРХИЯ СТРОГО КАК ТЫ СКАЗАЛ (снизу вверх -> сверху вниз для отображения)
+const HIERARCHY = [
+  { role: "Руководитель сообществом", color: "#ff3b3b" },
+  { role: "Зам. Руководителя сообществом", color: "#ff5a5a" },
+  { role: "Главный Модератор", color: "#ff7b3b" },
+  { role: "Заместитель Главного Модератора", color: "#ff9b3b" },
+  { role: "Куратор Модерации", color: "#ffd166" },
+  { role: "Старший Модератор", color: "#7bd166" },
+  { role: "Модератор", color: "#4affa0" }
 ];
-const CAN_EDIT = ["Специальный Модератор", "Зам. Руководителя сообществом", "Руководитель сообществом", "Главный Модератор"];
 let myId = null;
+
+function getMyRole(list) {
+  const m = list.find(x => x.user_id === myId);
+  return m ? m.role : null;
+}
+function rankIndex(role) {
+  return HIERARCHY.findIndex(h => h.role === role);
+}
+// может ли редактировать: если моя роль ВЫШЕ (индекс меньше) цели
+function canEdit(targetRole, myRole) {
+  if (!myRole) return false;
+  const mi = rankIndex(myRole), ti = rankIndex(targetRole);
+  if (mi === -1 || ti === -1) return false;
+  return mi < ti;
+}
 
 function openSection(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.sec === name));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
-  if (name === 'mods') loadModerators();
   if (name === 'roster') loadRoster();
   if (name === 'audit') loadAudit();
   if (name === 'cabinet') loadCabinet();
@@ -246,42 +270,50 @@ async function load() {
   document.getElementById("pun-body").innerHTML = punRows.join("");
 }
 
-async function loadModerators() {
+async function loadRoster() {
   const list = await (await fetch("/api/moderators")).json();
   const byRole = {};
   list.forEach(m => { if (!byRole[m.role]) byRole[m.role] = []; byRole[m.role].push(m); });
   let html = "";
-  for (const role of RANKS) {
-    if (!byRole[role]) continue;
-    html += `<div class="hierarchy-title">${role} (${byRole[role].length})</div><div class="hierarchy-list">`;
-    for (const m of byRole[role]) {
+  let idx = 1;
+  for (const h of HIERARCHY) {
+    const arr = byRole[h.role];
+    if (!arr || !arr.length) continue;
+    html += `<div class="roster-header"><div class="rank-num">${idx}</div>${h.role} (${arr.length})</div><div class="hierarchy-list">`;
+    for (const m of arr) {
       const u = await getUser(m.user_id);
-      html += `<div class="mod-mini" onclick="showModerator('${m.user_id}')"><img src="${u.avatar}"><div class="n">${u.username}</div></div>`;
+      html += `<div class="roster-card" style="--stripe:${h.color}" onclick="showModerator('${m.user_id}')">
+        <div class="rc-top">
+          <img src="${u.avatar}">
+          <div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div>
+        </div>
+        <div class="rc-id">ID: ${m.user_id}</div>
+      </div>`;
     }
     html += `</div>`;
+    idx++;
   }
-  document.getElementById("mods-list").innerHTML = html || "<div style='color:#8a8a9a'>Модераторов нет</div>";
+  document.getElementById("roster-content").innerHTML = html || "<div style='color:#8a8a9a'>Нет модераторов</div>";
 }
 
 async function showModerator(userId) {
+  // переходим в раздел с деталями
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const detail = document.getElementById("roster-content");
+  // создаём/используем модалку
   const d = await (await fetch(`/api/moderator/${userId}`)).json();
-  if (d.error) { document.getElementById("mod-detail").innerHTML = "Не найден"; return; }
+  if (d.error) return;
   const u = await getUser(userId);
   const list = await (await fetch("/api/moderators")).json();
-  const meMod = list.find(m => m.user_id === myId);
-  const canEdit = meMod && CAN_EDIT.includes(meMod.role);
-
-  const rows = await Promise.all((d.punishments || []).map(async p => `<tr>
-    <td>${await renderUser(p.user_id)}</td><td>${p.rule}</td><td>${actionBadge(p.action)}</td>
-    <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
-  </tr>`));
+  const myRole = getMyRole(list);
+  const editable = canEdit(d.role, myRole);
 
   const dateVal = (iso) => iso ? iso.slice(0, 16) : "";
-  const editBlock = canEdit ? `<div style="margin-top:14px">
+  const editBlock = editable ? `<div style="margin-top:14px">
     <b>Редактировать профиль</b><br>
     <label style="font-size:12px;color:#8a8a9a">Должность</label>
     <select id="role-select" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-      ${RANKS.map(r => `<option ${r===d.role?'selected':''}>${r}</option>`).join("")}
+      ${HIERARCHY.map(h => `<option ${h.role===d.role?'selected':''}>${h.role}</option>`).join("")}
     </select>
     <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Дата назначения</label>
     <input type="datetime-local" id="promoted-input" value="${dateVal(d.promoted_at)}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
@@ -302,7 +334,12 @@ async function showModerator(userId) {
     <button class="btn" style="margin-top:10px;width:100%" onclick="saveModerator('${userId}')">Сохранить</button>
   </div>` : "";
 
-  document.getElementById("mod-detail").innerHTML = `
+  const rows = await Promise.all((d.punishments || []).map(async p => `<tr>
+    <td>${await renderUser(p.user_id)}</td><td>${p.rule}</td><td>${actionBadge(p.action)}</td>
+    <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
+  </tr>`));
+
+  detail.innerHTML = `
     <div class="mod-card">
       <div class="mod-left">
         <img src="${u.avatar}">
@@ -345,31 +382,6 @@ async function saveModerator(userId) {
   showModerator(userId);
 }
 
-async function loadRoster() {
-  const list = await (await fetch("/api/moderators")).json();
-  const groups = {
-    "Руководители Discord сервера": { roles: ["Руководитель сообществом", "Зам. Руководителя сообществом"], cls: "", stripe: "#ff3b3b" },
-    "Модерация": { roles: ["Главный Модератор", "Заместитель Главного Модератора", "Куратор Модерации", "Старший Модератор", "Модератор"], cls: "yellow", stripe: "#ffe14d" },
-    "Технический блок": { roles: ["Специальный Модератор"], cls: "cyan", stripe: "#43d9ff" }
-  };
-  let html = "";
-  for (const [title, cfg] of Object.entries(groups)) {
-    html += `<div class="roster-section-title ${cfg.cls}">${title}</div><div class="roster-grid">`;
-    for (const m of list.filter(x => cfg.roles.includes(x.role))) {
-      const u = await getUser(m.user_id);
-      html += `<div class="roster-card" style="--stripe:${cfg.stripe};cursor:pointer" onclick="openSection('mods');showModerator('${m.user_id}')">
-        <div class="rc-top">
-          <img src="${u.avatar}">
-          <div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div>
-        </div>
-        <div class="rc-links"><span>ID: ${m.user_id}</span></div>
-      </div>`;
-    }
-    html += `</div>`;
-  }
-  document.getElementById("roster-content").innerHTML = html || "<div style='color:#8a8a9a'>Нет модераторов</div>";
-}
-
 async function loadAudit() {
   const d = await (await fetch("/api/audit")).json();
   if (!d.entries || !d.entries.length) {
@@ -377,7 +389,7 @@ async function loadAudit() {
     return;
   }
   const actionNames = {
-    1: "Создал канал", 10: "Создал канал", 11: "Удалил канал", 20: "Добавил/убрал роль у участника",
+    1: "Создал канал", 10: "Создал канал", 11: "Удалил канал", 20: "Изменил роли участника",
     22: "Обновил роль", 25: "Обновил роль", 30: "Создал роль", 31: "Удалил роль", 40: "Пригласил участника",
     42: "Кикнул участника", 72: "Удалил сообщение", 73: "Удалил сообщения", 80: "Забанил участника",
     81: "Разбанил участника", 82: "Разбанил участника", 110: "Изменил ник"
@@ -400,7 +412,7 @@ async function loadCabinet() {
   const ud = await (await fetch(`/api/user/${myId}`)).json();
   const family = ud.family_name ? `<div class="stats"><span>Семья: <b>${ud.family_name}</b></span></div>` : "";
   document.getElementById("cabinet-content").innerHTML = `
-    ${ud.profile_banner ? `<img src="${ud.profile_banner}" class="banner-preview">` : ""}
+    ${ud.profile_banner ? `<img src="${ud.profile_banner}" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:12px">` : ""}
     <div class="profile-card">
       <img src="${ud.profile_avatar || u.avatar}">
       <div class="info">
@@ -472,6 +484,23 @@ async function searchUser() {
   res.innerHTML = d.results.map(r => `<div class="profile-card" style="margin-bottom:10px" onclick="document.getElementById('search-input').value='${r.user_id}'; searchUser();">
     <img src="${r.avatar}"><div class="info"><b>${r.username}</b> <span style="color:#8a8a9a">(${r.user_id})</span></div></div>`).join("");
 }
+
+// СНЕЖИНКИ
+function createSnowflakes() {
+  const symbols = ["❄", "❅", "❆", "•"];
+  for (let i = 0; i < 35; i++) {
+    const el = document.createElement("div");
+    el.className = "snowflake";
+    el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+    el.style.left = Math.random() * 100 + "vw";
+    el.style.fontSize = (Math.random() * 14 + 10) + "px";
+    el.style.animationDuration = (Math.random() * 8 + 6) + "s";
+    el.style.animationDelay = (Math.random() * 6) + "s";
+    el.style.opacity = Math.random() * 0.6 + 0.2;
+    document.body.appendChild(el);
+  }
+}
+createSnowflakes();
 
 (async () => {
   const r = await (await fetch("/api/session")).json();
