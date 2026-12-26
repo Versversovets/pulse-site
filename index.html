@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Pulse — Модерация</title>
+<style>
+  body { background: #1a1a1e; color: #eee; font-family: Arial; margin: 0; padding: 20px; }
+  h1 { color: #b266ff; }
+  .cards { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 20px; }
+  .card { background: #26262b; padding: 15px 20px; border-radius: 10px; min-width: 150px; }
+  .card b { font-size: 24px; color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #222; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px; text-align: left; border-bottom: 1px solid #333; }
+  th { background: #2e2e36; }
+  .btn { display: inline-block; padding: 10px 20px; background: #5865F2; color: #fff; border-radius: 8px; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>Pulse — Панель модерации</h1>
+  <div id="login"><a class="btn" href="/auth/login">Войти через Discord</a></div>
+  <div id="content" style="display:none">
+    <div class="cards" id="cards"></div>
+    <h2>Наказания</h2>
+    <table id="pun"><thead><tr><th>ID</th><th>Нарушитель</th><th>Модератор</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead><tbody></tbody></table>
+    <h2>Модераторы</h2>
+    <table id="mods"><thead><tr><th>ID</th><th>Должность</th><th>Кто добавил</th><th>Когда</th></tr></thead><tbody></tbody></table>
+  </div>
+<script>
+async function load() {
+  document.getElementById("login").style.display = "none";
+  document.getElementById("content").style.display = "block";
+  const s = await (await fetch("/api/stats")).json();
+  document.getElementById("cards").innerHTML = `
+    <div class="card">Наказаний<br><b>${s.punishments}</b></div>
+    <div class="card">Предупреждений<br><b>${s.warns}</b></div>
+    <div class="card">Модераторов<br><b>${s.moderators}</b></div>
+    <div class="card">Пользователей<br><b>${s.users}</b></div>
+  `;
+  const pun = await (await fetch("/api/punishments")).json();
+  document.querySelector("#pun tbody").innerHTML = pun.map(p => `
+    <tr>
+      <td>${p.id}</td>
+      <td><@${p.user_id}></td>
+      <td><@${p.moderator_id}></td>
+      <td>${p.rule}</td>
+      <td>${p.action}</td>
+      <td>${new Date(p.created_at).toLocaleString()}</td>
+    </tr>
+  `).join("");
+  const mods = await (await fetch("/api/moderators")).json();
+  document.querySelector("#mods tbody").innerHTML = mods.map(m => `
+    <tr>
+      <td><@${m.user_id}></td>
+      <td>${m.role}</td>
+      <td><@${m.added_by}></td>
+      <td>${new Date(m.added_at).toLocaleString()}</td>
+    </tr>
+  `).join("");
+}
+if (document.cookie.includes("discord_user")) load();
+</script>
+</body>
+</html>
