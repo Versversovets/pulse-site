@@ -28,7 +28,6 @@
     pointer-events: none; opacity: 0.35; z-index: 0;
   }
 
-  /* SIDEBAR */
   .sidebar {
     width: 260px; min-height: 100vh; background: rgba(15,15,25,0.92);
     border-right: 1px solid rgba(178,102,255,0.2); padding: 20px 15px;
@@ -55,7 +54,6 @@
   .cabinet .name { font-weight: 700; font-size: 14px; }
   .cabinet .sub { color: #9aa0b4; font-size: 12px; }
 
-  /* CONTENT */
   .main { flex: 1; padding: 30px 40px; position: relative; z-index: 1; max-width: 1300px; }
   h1 { font-size: 30px; margin-bottom: 5px;
        background: linear-gradient(90deg,#b266ff,#ff4b8b,#4bb9ff);
@@ -110,7 +108,6 @@
   .profile-card .stats { display: flex; gap: 25px; margin-top: 10px; font-size: 14px; color: #9aa0b4; flex-wrap: wrap; }
   .profile-card .stats span b { color: #fff; }
 
-  /* MODERATOR CARD */
   .mod-card {
     background: rgba(20,20,32,0.85); border-radius: 16px; padding: 25px;
     border: 1px solid rgba(178,102,255,0.3); display: flex; gap: 25px; flex-wrap: wrap;
@@ -125,7 +122,6 @@
   .mod-right h3 { margin-top: 0; color: #b266ff; }
   .mod-right table { background: rgba(15,15,25,0.6); }
 
-  /* SECTION */
   .section { display: none; }
   .section.active { display: block; }
 </style>
@@ -210,6 +206,11 @@ const RANKS = [
 ];
 const HIGH_ROLES = ["Главный Модератор", "Заместитель Главного Модератора", "Руководитель сообществом", "Зам. Руководителя сообществом"];
 
+function getMyId() {
+  const c = document.cookie.split('; ').find(r => r.startsWith('discord_user='));
+  return c ? c.split('=')[1] : null;
+}
+
 function openSection(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.sec === name));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
@@ -245,7 +246,7 @@ async function load() {
   document.getElementById("login").style.display = "none";
   document.getElementById("content").style.display = "block";
 
-  const myId = document.cookie.split('; ').find(r => r.startsWith('discord_user='))?.split('=')[1];
+  const myId = getMyId();
   if (myId) {
     const u = await getUser(myId);
     document.getElementById("side-avatar").src = u.avatar;
@@ -261,7 +262,7 @@ async function load() {
   `;
 
   const pun = await (await fetch("/api/punishments")).json();
-  document.getElementById("pun-body").innerHTML = (await Promise.all(pun.map(async p => `
+  const punRows = await Promise.all(pun.map(async p => `
     <tr>
       <td>${p.id}</td>
       <td>${await renderUser(p.user_id)}</td>
@@ -270,9 +271,10 @@ async function load() {
       <td>${actionBadge(p.action)}</td>
       <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
     </tr>
-  `))).join("");
+  `));
+  document.getElementById("pun-body").innerHTML = punRows.join("");
 
-  document.getElementById("audit-body").innerHTML = (await Promise.all(pun.map(async p => `
+  const auditRows = await Promise.all(pun.map(async p => `
     <tr>
       <td>${p.id}</td>
       <td>${await renderUser(p.user_id)}</td>
@@ -280,11 +282,11 @@ async function load() {
       <td>${actionBadge(p.action)} (${p.rule})</td>
       <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
     </tr>
-  `))).join("");
+  `));
+  document.getElementById("audit-body").innerHTML = auditRows.join("");
 }
 
 async function loadModerators() {
-  const mods = await (await fetch("/api/moderator-stats")).json();
   const modsList = await (await fetch("/api/moderators")).json();
   const byRole = {};
   modsList.forEach(m => {
@@ -292,8 +294,8 @@ async function loadModerators() {
     byRole[m.role].push(m);
   });
   let html = "";
-  RANKS.forEach(role => {
-    if (!byRole[role]) return;
+  for (const role of RANKS) {
+    if (!byRole[role]) continue;
     html += `<h3 style="color:#b266ff;margin-top:20px">${role} (${byRole[role].length})</h3><div style="display:flex;gap:12px;flex-wrap:wrap">`;
     for (const m of byRole[role]) {
       const u = await getUser(m.user_id);
@@ -303,20 +305,33 @@ async function loadModerators() {
       </div>`;
     }
     html += `</div>`;
-  });
-  document.getElementById("mods-list").innerHTML = html;
+  }
+  document.getElementById("mods-list").innerHTML = html || "<div style='color:#9aa0b4'>Модераторов пока нет</div>";
 }
 
 async function showModerator(userId) {
   const d = await (await fetch(`/api/moderator/${userId}`)).json();
   if (d.error) { document.getElementById("mod-detail").innerHTML = "❌ Не найден"; return; }
   const u = await getUser(userId);
-  const myId = document.cookie.split('; ').find(r => r.startsWith('discord_user='))?.split('=')[1];
+  const myId = getMyId();
   let myRole = null;
   const modsList = await (await fetch("/api/moderators")).json();
   const meMod = modsList.find(m => m.user_id === myId);
   if (meMod) myRole = meMod.role;
   const canEdit = myRole && HIGH_ROLES.includes(myRole);
+
+  const rows = await Promise.all((d.punishments || []).map(async p => `<tr>
+    <td>${await renderUser(p.user_id)}</td>
+    <td>${p.rule}</td>
+    <td>${actionBadge(p.action)}</td>
+    <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
+  </tr>`));
+
+  const editBlock = canEdit ? `<div style="margin-top:15px"><b style="color:#b266ff">Изменить роль</b><br>
+    <select id="role-select" style="width:100%;padding:10px;border-radius:8px;margin-top:8px;background:#1a1a2e;color:#fff;border:1px solid #b266ff">
+      ${RANKS.map(r => `<option ${r===d.role?'selected':''}>${r}</option>`).join("")}
+    </select><br>
+    <button class="btn" style="margin-top:10px;width:100%" onclick="saveRole('${userId}')">Сохранить</button></div>` : "";
 
   document.getElementById("mod-detail").innerHTML = `
     <div class="mod-card">
@@ -331,32 +346,17 @@ async function showModerator(userId) {
         <div class="mfield"><span>🔇 Мутов</span><span>${d.mutes_given}</span></div>
         <div class="mfield"><span>🔨 Банов</span><span>${d.bans_given}</span></div>
         <div class="mfield"><span>✏️ Сбросов ника</span><span>${d.nick_resets}</span></div>
-        ${canEdit ? `<div style="margin-top:15px"><b style="color:#b266ff">Изменить роль</b><br><select id="role-select" style="width:100%;padding:10px;border-radius:8px;margin-top:8px;background:#1a1a2e;color:#fff;border:1px solid #b266ff">${RANKS.map(r => `<option ${r===d.role?'selected':''}>${r}</option>`).join("")}</select><br><button class="btn" style="margin-top:10px;width:100%" onclick="saveRole('${userId}')">Сохранить</button></div>` : ""}
+        ${editBlock}
       </div>
       <div class="mod-right">
         <h3>Выданные наказания</h3>
         <table>
           <thead><tr><th>Нарушитель</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead>
-          <tbody>
-            ${(d.punishments || []).map(async p => `<tr>
-              <td>${await renderUser(p.user_id)}</td>
-              <td>${p.rule}</td>
-              <td>${actionBadge(p.action)}</td>
-              <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
-            </tr>`).join("") || "<tr><td colspan='4' style='text-align:center;color:#9aa0b4'>Нет наказаний</td></tr>"}
-          </tbody>
+          <tbody>${rows.join("") || "<tr><td colspan='4' style='text-align:center;color:#9aa0b4'>Нет наказаний</td></tr>"}</tbody>
         </table>
       </div>
     </div>
   `;
-  const tbody = document.querySelector("#mod-detail .mod-right tbody");
-  const rows = await Promise.all((d.punishments || []).map(async p => `<tr>
-    <td>${await renderUser(p.user_id)}</td>
-    <td>${p.rule}</td>
-    <td>${actionBadge(p.action)}</td>
-    <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
-  </tr>`));
-  tbody.innerHTML = rows.join("") || "<tr><td colspan='4' style='text-align:center;color:#9aa0b4'>Нет наказаний</td></tr>";
 }
 
 async function saveRole(userId) {
@@ -371,7 +371,7 @@ async function saveRole(userId) {
 }
 
 async function loadCabinet() {
-  const myId = document.cookie.split('; ').find(r => r.startsWith('discord_user='))?.split('=')[1];
+  const myId = getMyId();
   if (!myId) { document.getElementById("cabinet-content").innerHTML = "Не авторизован"; return; }
   const u = await getUser(myId);
   const d = await (await fetch(`/api/moderator/${myId}`)).json();
@@ -390,7 +390,12 @@ async function loadCabinet() {
           <span>✨ XP: <b>${ud.xp || 0}</b></span>
           <span>⚠️ Предупреждений: <b>${ud.warnings || 0}</b></span>
         </div>
-        ${d.role ? `<div class="stats" style="margin-top:10px"><span>⚖️ Наказаний: <b>${d.total_punishments}</b></span><span>⚠️ Выдано предупреждений: <b>${d.warns_given}</b></span><span>🔇 Мутов: <b>${d.mutes_given}</b></span><span>🔨 Банов: <b>${d.bans_given}</b></span></div>` : ""}
+        ${d.role ? `<div class="stats" style="margin-top:10px">
+          <span>⚖️ Наказаний: <b>${d.total_punishments}</b></span>
+          <span>⚠️ Выдано предупреждений: <b>${d.warns_given}</b></span>
+          <span>🔇 Мутов: <b>${d.mutes_given}</b></span>
+          <span>🔨 Банов: <b>${d.bans_given}</b></span>
+        </div>` : ""}
       </div>
     </div>
   `;
@@ -423,7 +428,11 @@ async function searchUser() {
   `;
 }
 
-if (document.cookie.includes("discord_user")) load();
+(async () => {
+  if (getMyId()) {
+    load();
+  }
+})();
 </script>
 </body>
 </html>
