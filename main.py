@@ -57,15 +57,8 @@ async def callback(request: Request, code: str = None):
             return HTMLResponse(f"Token error: {token}", status_code=400)
         headers = {"Authorization": f"Bearer {access}"}
         user = (await client.get("https://discord.com/api/users/@me", headers=headers)).json()
-        member = (await client.get(f"https://discord.com/api/users/@me/guilds/{GUILD_ID}/member", headers=headers)).json()
 
-    allowed = {
-        "1581720242755862630", "1581720244081401978", "1581720240683880518",
-        "1581720238553174107", "1581720235743121509", "1582871733902516234"
-    }
-    if not any(r in allowed for r in member.get("roles", [])):
-        return HTMLResponse("Нет доступа", status_code=403)
-
+    # Публичный доступ — пускаем всех авторизованных через Discord
     resp = RedirectResponse("/")
     resp.set_cookie("discord_user", user["id"], httponly=True, samesite="lax")
     return resp
