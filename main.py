@@ -18,8 +18,12 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 app = FastAPI()
 
 def db():
-    conn = psycopg2.connect(DATABASE_URL, sslmode="require")
-    return conn
+    return psycopg2.connect(DATABASE_URL, sslmode="require")
+
+def ensure_schema():
+    c = db(); cur = c.cursor()
+    cur.execute("ALTER TABLE moderator_stats ADD COLUMN IF NOT EXISTS note TEXT DEFAULT ''")
+    c.commit(); cur.close(); c.close()
 
 # ---------- AUTH ----------
 @app.get("/auth/login")
@@ -104,7 +108,11 @@ async def moderator_detail(user_id: str):
     c = db(); cur = c.cursor()
     cur.execute("SELECT user_id,role,added_by,added_at FROM moderators WHERE user_id=%s", (user_id,))
     m = cur.fetchone()
-    cur.execute("SELECT role,promoted_at,last_promotion,total_punishments,warns_given,mutes_given,bans_given,nick_resets,last_punishment_at FROM moderator_stats WHERE user_id=%s", (user_id,))
+    cur.execute(
+        "SELECT role,promoted_at,last_promotion,total_punishments,warns_given,"
+        "mutes_given,bans_given,nick_resets,last_punishment_at,note "
+        "FROM moderator_stats WHERE user_id=%s", (user_id,)
+    )
     s = cur.fetchone()
     cur.execute("SELECT id,user_id,moderator_id,rule,reason,action,created_at FROM punishments WHERE moderator_id=%s ORDER BY id DESC LIMIT 50", (user_id,))
     puns = cur.fetchall()
@@ -124,6 +132,7 @@ async def moderator_detail(user_id: str):
         "bans_given": s[6] if s else 0,
         "nick_resets": s[7] if s else 0,
         "last_punishment_at": s[8] if s else None,
+        "note": s[9] if s and len(s) > 9 else "",
         "punishments": [{"id":p[0],"user_id":p[1],"moderator_id":p[2],"rule":p[3],"reason":p[4],"action":p[5],"created_at":p[6]} for p in puns],
     }
 
@@ -136,22 +145,25 @@ async def user(user_id: str):
         return {"error": "not found"}
     return {"user_id":r[0],"coins":r[1],"gold":r[2],"energy":r[3],"streak":r[4],"xp":r[5],"level":r[6],"messages_count":r[7],"warnings":r[8],"married_to":r[9],"family_id":r[10]}
 
-@app.post("/api/moderator/{user_id}/role")
-async def set_role(user_id: str, request: Request):
+@app.post("/api/moderator/{user_id}/update")
+async def update_moderator(user_id: str, request: Request):
     body = await request.json()
     role = body.get("role")
+    note = body.get("note", "")
     c = db(); cur = c.cursor()
     now = datetime.now().isoformat()
-    cur.execute("INSERT INTO moderators (user_id,role,added_by,added_at) VALUES (%s,%s,%s,%s) "
-                "ON CONFLICT (user_id) DO UPDATE SET role=EXCLUDED.role, added_at=EXCLUDED.added_at",
-                (user_id, role, body.get("added_by",""), now))
-    cur.execute("UPDATE moderator_stats SET role=%s, last_promotion=%s WHERE user_id=%s", (role, now, user_id))
+    cur.execute(
+        "INSERT INTO moderators (user_id, role, added_by, added_at) VALUES (%s,%s,%s,%s) "
+        "ON CONFLICT (user_id) DO UPDATE SET role=EXCLUDED.role, added_at=EXCLUDED.added_at",
+        (user_id, role, body.get("added_by", ""), now)
+    )
+    cur.execute("UPDATE moderator_stats SET role=%s, last_promotion=%s, note=%s WHERE user_id=%s",
+                (role, now, note, user_id))
     c.commit(); cur.close(); c.close()
     return {"ok": True}
 
 @app.get("/api/search/{q}")
 async def search(q: str):
-    """Поиск по Discord ID или по имени."""
     c = db(); cur = c.cursor()
     if q.isdigit():
         cur.execute("SELECT user_id,coins,gold,energy,level,xp,messages_count,warnings FROM users WHERE user_id=%s", (q,))
@@ -160,7 +172,6 @@ async def search(q: str):
             return {"results": []}
         return {"results": [{"user_id": r[0], "coins": r[1], "gold": r[2], "energy": r[3], "level": r[4], "xp": r[5], "messages_count": r[6], "warnings": r[7]}]}
 
-    # поиск по имени — берём всех, потом фильтруем через Discord API
     cur.execute("SELECT user_id FROM users")
     ids = [x[0] for x in cur.fetchall()]
     cur.close(); c.close()
@@ -173,11 +184,20 @@ async def search(q: str):
             u = r.json()
             name = (u.get("global_name") or u.get("username") or "").lower()
             if q.lower() in name:
-                results.append({"user_id": uid, "username": u.get("global_name") or u.get("username"), "avatar": f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png"})
+                results.append({"user_id": uid, "username": u.get("global_name") or u.get("username"),
+                                "avatar": f"https://cdn.discordapp.com/avatars/{u['id']}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png"})
     return {"results": results[:20]}
 
-# ---------- FRONT ----------
+@app.get("/api/audit")
+async def audit(limit: int = 100):
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT id,user_id,moderator_id,rule,reason,action,created_at FROM punishments ORDER BY id DESC LIMIT %s", (limit,))
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"id":x[0],"user_id":x[1],"moderator_id":x[2],"rule":x[3],"reason":x[4],"action":x[5],"created_at":x[6]} for x in r]
+
 @app.get("/", response_class=HTMLResponse)
 async def index():
     with open("index.html", "r", encoding="utf-8") as f:
         return f.read()
+
+ensure_schema()
