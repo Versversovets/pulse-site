@@ -22,7 +22,17 @@ def db():
 
 def ensure_schema():
     c = db(); cur = c.cursor()
-    cur.execute("ALTER TABLE moderator_stats ADD COLUMN IF NOT EXISTS note TEXT DEFAULT ''")
+    for sql in [
+        "ALTER TABLE moderator_stats ADD COLUMN IF NOT EXISTS note TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_comment TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_avatar TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_banner TEXT DEFAULT ''",
+    ]:
+        try:
+            cur.execute(sql)
+        except Exception as e:
+            print("schema:", e)
+            c.rollback()
     c.commit(); cur.close(); c.close()
 
 # ---------- AUTH ----------
@@ -139,26 +149,68 @@ async def moderator_detail(user_id: str):
 @app.get("/api/user/{user_id}")
 async def user(user_id: str):
     c = db(); cur = c.cursor()
-    cur.execute("SELECT user_id,coins,gold,energy,streak,xp,level,messages_count,warnings,married_to,family_id FROM users WHERE user_id=%s", (user_id,))
-    r = cur.fetchone(); cur.close(); c.close()
+    cur.execute(
+        "SELECT user_id,coins,gold,energy,streak,xp,level,messages_count,warnings,married_to,family_id,"
+        "profile_comment,profile_avatar,profile_banner "
+        "FROM users WHERE user_id=%s", (user_id,)
+    )
+    r = cur.fetchone()
     if not r:
-        return {"error": "not found"}
-    return {"user_id":r[0],"coins":r[1],"gold":r[2],"energy":r[3],"streak":r[4],"xp":r[5],"level":r[6],"messages_count":r[7],"warnings":r[8],"married_to":r[9],"family_id":r[10]}
+        cur.close(); c.close()
+        return {"user_id": user_id, "coins": 0, "gold": 0, "energy": 0, "streak": 0, "xp": 0,
+                "level": 0, "messages_count": 0, "warnings": 0, "married_to": None, "family_id": None,
+                "profile_comment": "", "profile_avatar": "", "profile_banner": "", "family_name": None}
+    family_name = None
+    if r[10]:
+        cur.execute("SELECT name FROM families WHERE id=%s", (r[10],))
+        f = cur.fetchone()
+        if f: family_name = f[0]
+    cur.close(); c.close()
+    return {"user_id": r[0], "coins": r[1], "gold": r[2], "energy": r[3], "streak": r[4], "xp": r[5],
+            "level": r[6], "messages_count": r[7], "warnings": r[8], "married_to": r[9], "family_id": r[10],
+            "profile_comment": r[11] or "", "profile_avatar": r[12] or "", "profile_banner": r[13] or "",
+            "family_name": family_name}
+
+@app.post("/api/profile/update")
+async def profile_update(request: Request):
+    body = await request.json()
+    uid = body.get("user_id")
+    comment = body.get("comment", "")
+    avatar = body.get("avatar", "")
+    banner = body.get("banner", "")
+    c = db(); cur = c.cursor()
+    cur.execute("INSERT INTO users (user_id) VALUES (%s) ON CONFLICT DO NOTHING", (uid,))
+    cur.execute("UPDATE users SET profile_comment=%s, profile_avatar=%s, profile_banner=%s WHERE user_id=%s",
+                (comment, avatar, banner, uid))
+    c.commit(); cur.close(); c.close()
+    return {"ok": True}
 
 @app.post("/api/moderator/{user_id}/update")
 async def update_moderator(user_id: str, request: Request):
     body = await request.json()
     role = body.get("role")
     note = body.get("note", "")
+    promoted_at = body.get("promoted_at")
+    last_promotion = body.get("last_promotion")
+    total = body.get("total_punishments")
+    warns = body.get("warns_given")
+    mutes = body.get("mutes_given")
+    bans = body.get("bans_given")
+    nicks = body.get("nick_resets")
+
     c = db(); cur = c.cursor()
     now = datetime.now().isoformat()
     cur.execute(
         "INSERT INTO moderators (user_id, role, added_by, added_at) VALUES (%s,%s,%s,%s) "
         "ON CONFLICT (user_id) DO UPDATE SET role=EXCLUDED.role, added_at=EXCLUDED.added_at",
-        (user_id, role, body.get("added_by", ""), now)
+        (user_id, role, body.get("added_by", ""), promoted_at or now)
     )
-    cur.execute("UPDATE moderator_stats SET role=%s, last_promotion=%s, note=%s WHERE user_id=%s",
-                (role, now, note, user_id))
+    cur.execute(
+        "UPDATE moderator_stats SET role=%s, promoted_at=%s, last_promotion=%s, note=%s, "
+        "total_punishments=%s, warns_given=%s, mutes_given=%s, bans_given=%s, nick_resets=%s "
+        "WHERE user_id=%s",
+        (role, promoted_at, last_promotion, note, total, warns, mutes, bans, nicks, user_id)
+    )
     c.commit(); cur.close(); c.close()
     return {"ok": True}
 
@@ -166,12 +218,8 @@ async def update_moderator(user_id: str, request: Request):
 async def search(q: str):
     c = db(); cur = c.cursor()
     if q.isdigit():
-        cur.execute("SELECT user_id,coins,gold,energy,level,xp,messages_count,warnings FROM users WHERE user_id=%s", (q,))
-        r = cur.fetchone(); cur.close(); c.close()
-        if not r:
-            return {"results": []}
-        return {"results": [{"user_id": r[0], "coins": r[1], "gold": r[2], "energy": r[3], "level": r[4], "xp": r[5], "messages_count": r[6], "warnings": r[7]}]}
-
+        cur.close(); c.close()
+        return {"results": [{"user_id": q}]}
     cur.execute("SELECT user_id FROM users")
     ids = [x[0] for x in cur.fetchall()]
     cur.close(); c.close()
@@ -189,11 +237,34 @@ async def search(q: str):
     return {"results": results[:20]}
 
 @app.get("/api/audit")
-async def audit(limit: int = 100):
-    c = db(); cur = c.cursor()
-    cur.execute("SELECT id,user_id,moderator_id,rule,reason,action,created_at FROM punishments ORDER BY id DESC LIMIT %s", (limit,))
-    r = cur.fetchall(); cur.close(); c.close()
-    return [{"id":x[0],"user_id":x[1],"moderator_id":x[2],"rule":x[3],"reason":x[4],"action":x[5],"created_at":x[6]} for x in r]
+async def audit(limit: int = 50):
+    if not DISCORD_TOKEN:
+        return {"entries": []}
+    async with httpx.AsyncClient() as cl:
+        r = await cl.get(
+            f"https://discord.com/api/guilds/{GUILD_ID}/audit-logs?limit={limit}",
+            headers={"Authorization": f"Bot {DISCORD_TOKEN}"}
+        )
+        if r.status_code != 200:
+            return {"entries": [], "error": r.text}
+        data = r.json()
+    users = data.get("users", [])
+    user_map = {u["id"]: u for u in users}
+    entries = []
+    for e in data.get("audit_log_entries", []):
+        uid = e.get("user_id")
+        u = user_map.get(uid, {})
+        entries.append({
+            "id": e.get("id"),
+            "action_type": e.get("action_type"),
+            "user_id": uid,
+            "username": u.get("username") or u.get("global_name") or f"user_{uid}",
+            "avatar": f"https://cdn.discordapp.com/avatars/{uid}/{u['avatar']}.png" if u.get("avatar") else "https://cdn.discordapp.com/embed/avatars/0.png",
+            "target_id": (e.get("options") or {}).get("id"),
+            "changes": e.get("changes", []),
+            "reason": e.get("reason"),
+        })
+    return {"entries": entries}
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
