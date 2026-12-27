@@ -3,7 +3,7 @@ import psycopg2
 import httpx
 from datetime import datetime
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -58,9 +58,31 @@ async def callback(request: Request, code: str = None):
         headers = {"Authorization": f"Bearer {access}"}
         user = (await client.get("https://discord.com/api/users/@me", headers=headers)).json()
 
-    # Публичный доступ — пускаем всех авторизованных через Discord
     resp = RedirectResponse("/")
     resp.set_cookie("discord_user", user["id"], httponly=True, samesite="lax")
+    return resp
+
+@app.post("/auth/code")
+async def auth_code(request: Request):
+    body = await request.json()
+    code = (body.get("code") or "").strip().upper()
+    if not code:
+        return JSONResponse({"ok": False, "error": "Введите код"})
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT user_id, expires_at FROM login_codes WHERE code = %s", (code,))
+    row = cur.fetchone()
+    if not row:
+        cur.close(); c.close()
+        return JSONResponse({"ok": False, "error": "Код не найден"})
+    user_id, expires_at = row
+    if datetime.fromisoformat(expires_at) < datetime.now():
+        cur.execute("DELETE FROM login_codes WHERE code = %s", (code,))
+        c.commit(); cur.close(); c.close()
+        return JSONResponse({"ok": False, "error": "Код истёк"})
+    cur.execute("DELETE FROM login_codes WHERE code = %s", (code,))
+    c.commit(); cur.close(); c.close()
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie("discord_user", user_id, httponly=True, samesite="lax")
     return resp
 
 # ---------- API ----------
