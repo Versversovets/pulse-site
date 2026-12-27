@@ -17,7 +17,6 @@
   .snowflake { position: fixed; top: -10px; color: #fff; opacity: 0.8; animation: fall linear infinite; pointer-events: none; z-index: 0; user-select: none; }
   @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
 
-  /* LOGIN SCREEN */
   #login-screen {
     position: fixed; inset: 0; z-index: 10;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -47,13 +46,8 @@
   }
   .discord-btn:hover { background: #5a5aff; }
   .discord-btn svg { width: 22px; height: 22px; fill: #fff; }
-  .warning {
-    font-size: 12px; color: #ffb84d; margin-top: 10px; text-align: center; line-height: 1.4;
-  }
-  .divider {
-    display: flex; align-items: center; gap: 10px; color: #5a5a6a; font-size: 12px;
-    margin: 20px 0; text-transform: uppercase; letter-spacing: 1px;
-  }
+  .warning { font-size: 12px; color: #ffb84d; margin-top: 10px; text-align: center; line-height: 1.4; }
+  .divider { display: flex; align-items: center; gap: 10px; color: #5a5a6a; font-size: 12px; margin: 20px 0; text-transform: uppercase; letter-spacing: 1px; }
   .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #23232e; }
   .code-input {
     width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #23232e;
@@ -71,7 +65,6 @@
   .hint code { background: #23232e; padding: 2px 6px; border-radius: 4px; color: #b78cff; }
   .error-msg { color: #ff6b6b; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
 
-  /* PANEL */
   #panel { display: none; min-height: 100vh; }
   .sidebar {
     width: 240px; min-height: 100vh; background: #121218;
@@ -167,6 +160,15 @@
   .audit-card img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .audit-card .a-text { flex: 1; font-size: 14px; line-height: 1.4; }
   .audit-card .a-text b { color: #fff; }
+
+  .widget { background: #14141c; border: 1px solid #23232e; border-radius: 12px; padding: 16px 18px; min-height: 160px; }
+  .widget h3 { margin: 0 0 12px 0; font-size: 14px; color: #b78cff; text-transform: uppercase; letter-spacing: 1px; }
+  .widget .item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #1f1f2a; font-size: 14px; }
+  .widget .item:last-child { border-bottom: none; }
+  .widget .item img { width: 28px; height: 28px; border-radius: 50%; }
+  .widget .item .t { flex: 1; }
+  .widget .item .time { color: #5a5a6a; font-size: 12px; }
+  .main-widgets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -177,18 +179,14 @@
     <h1>Pulse</h1>
     <div class="sub">Аналитика Discord серверов</div>
   </div>
-
   <div class="login-card">
     <div class="label">Вход в систему</div>
-
     <a class="discord-btn" href="/auth/login">
       <svg viewBox="0 0 24 24"><path d="M20.3 4.3A19 19 0 0 0 15.6 3l-.2.4a14 14 0 0 1 4 1.4 17 17 0 0 0-14.8 0 14 14 0 0 1 4-1.4L8.4 3a19 19 0 0 0-4.7 1.3C1.2 8.5.4 12.6.8 16.7a19 19 0 0 0 5.8 3l.7-1.2a12 12 0 0 1-2-1l.5-.4a13 13 0 0 0 12.4 0l.5.4a12 12 0 0 1-2 1l.7 1.2a19 19 0 0 0 5.8-3c.5-4.8-.7-8.9-3-12.4zM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>
       Войти через Discord
     </a>
     <div class="warning">⚠️ В РФ Discord заблокирован — если кнопка не работает, используйте код ниже</div>
-
     <div class="divider">или</div>
-
     <div class="label" style="margin-bottom:8px">🔑 Код из бота</div>
     <input id="code-input" class="code-input" placeholder="ABCD-EFGH" maxlength="9">
     <button class="code-btn" onclick="loginByCode()">Войти по коду</button>
@@ -221,6 +219,12 @@
       <h1>Панель модерации</h1>
       <div class="subtitle">Сводка по серверу</div>
       <div class="cards" id="cards"></div>
+      <div class="main-widgets-grid" id="main-widgets">
+        <div class="widget"><h3>📊 Последние наказания</h3><div id="main-pun"></div></div>
+        <div class="widget"><h3>🏆 Топ модераторов</h3><div id="main-top-mods"></div></div>
+        <div class="widget"><h3>📜 Последние события аудита</h3><div id="main-audit"></div></div>
+        <div class="widget"><h3>👥 Последние пользователи</h3><div id="main-users"></div></div>
+      </div>
     </div>
 
     <div class="section" id="sec-pun">
@@ -328,12 +332,39 @@ async function load() {
     <div class="card"><div class="label">Модераторов</div><b>${s.moderators}</b></div>
     <div class="card"><div class="label">Пользователей</div><b>${s.users}</b></div>
   `;
+
   const pun = await (await fetch("/api/punishments")).json();
-  const punRows = await Promise.all(pun.map(async p => `<tr>
+  const punMini = await Promise.all(pun.slice(0, 5).map(async p => `<div class="item">
+    ${await renderUser(p.user_id)}
+    <div class="t">${actionBadge(p.action)} <span style="color:#8a8a9a">(${p.rule})</span></div>
+    <div class="time">${new Date(p.created_at).toLocaleString('ru-RU')}</div>
+  </div>`));
+  document.getElementById("main-pun").innerHTML = punMini.join("") || "<div style='color:#8a8a9a'>Нет наказаний</div>";
+
+  const mods = await (await fetch("/api/moderators")).json();
+  const modMini = await Promise.all(mods.slice(0, 5).map(async m => `<div class="item">
+    ${await renderUser(m.user_id)}
+    <div class="t">${m.role}</div>
+  </div>`));
+  document.getElementById("main-top-mods").innerHTML = modMini.join("") || "<div style='color:#8a8a9a'>Нет модераторов</div>";
+
+  const aud = await (await fetch("/api/audit")).json();
+  const auditMini = (aud.entries || []).slice(0, 5).map(e => `<div class="item">
+    <img src="${e.avatar}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+    <div class="t"><b>${e.username}</b> — ${e.action_type}</div>
+  </div>`);
+  document.getElementById("main-audit").innerHTML = auditMini.join("") || "<div style='color:#8a8a9a'>Нет событий</div>";
+
+  const seen = new Set(); const usersMini = [];
+  pun.forEach(p => { if (!seen.has(p.user_id)) { seen.add(p.user_id); usersMini.push(p.user_id); } });
+  const uRows = await Promise.all(usersMini.slice(0, 5).map(async uid => `<div class="item">${await renderUser(uid)}</div>`));
+  document.getElementById("main-users").innerHTML = uRows.join("") || "<div style='color:#8a8a9a'>Нет пользователей</div>";
+
+  const punRowsFull = await Promise.all(pun.map(async p => `<tr>
     <td>${p.id}</td><td>${await renderUser(p.user_id)}</td><td>${await renderUser(p.moderator_id)}</td>
     <td>${p.rule}</td><td>${actionBadge(p.action)}</td><td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
   </tr>`));
-  document.getElementById("pun-body").innerHTML = punRows.join("");
+  document.getElementById("pun-body").innerHTML = punRowsFull.join("");
 }
 
 async function loadRoster() {
