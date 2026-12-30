@@ -2,7 +2,7 @@ import os
 import psycopg2
 import httpx
 from datetime import datetime
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from dotenv import load_dotenv
 
@@ -57,7 +57,6 @@ async def callback(request: Request, code: str = None):
             return HTMLResponse(f"Token error: {token}", status_code=400)
         headers = {"Authorization": f"Bearer {access}"}
         user = (await client.get("https://discord.com/api/users/@me", headers=headers)).json()
-
     resp = RedirectResponse("/")
     resp.set_cookie("discord_user", user["id"], httponly=True, samesite="lax")
     return resp
@@ -111,9 +110,9 @@ async def punishments(limit: int = 100):
 @app.get("/api/moderators")
 async def moderators():
     c = db(); cur = c.cursor()
-    cur.execute("SELECT user_id,role,added_by,added_at FROM moderators")
+    cur.execute("SELECT user_id,role,added_by,added_at,status,fired_at,fired_reason,points,reprimands,mod_warnings FROM moderators")
     r = cur.fetchall(); cur.close(); c.close()
-    return [{"user_id":x[0],"role":x[1],"added_by":x[2],"added_at":x[3]} for x in r]
+    return [{"user_id":x[0],"role":x[1],"added_by":x[2],"added_at":x[3],"status":x[4],"fired_at":x[5],"fired_reason":x[6],"points":x[7],"reprimands":x[8],"mod_warnings":x[9]} for x in r]
 
 @app.get("/api/me/{user_id}")
 async def me(user_id: str):
@@ -130,7 +129,7 @@ async def me(user_id: str):
 @app.get("/api/moderator/{user_id}")
 async def moderator_detail(user_id: str):
     c = db(); cur = c.cursor()
-    cur.execute("SELECT user_id,role,added_by,added_at FROM moderators WHERE user_id=%s", (user_id,))
+    cur.execute("SELECT user_id,role,added_by,added_at,status,fired_at,fired_reason,points,reprimands,mod_warnings FROM moderators WHERE user_id=%s", (user_id,))
     m = cur.fetchone()
     cur.execute(
         "SELECT role,promoted_at,last_promotion,total_punishments,warns_given,"
@@ -157,8 +156,55 @@ async def moderator_detail(user_id: str):
         "nick_resets": s[7] if s else 0,
         "last_punishment_at": s[8] if s else None,
         "note": s[9] if s and len(s) > 9 else "",
+        "status": m[4] if m else None,
+        "fired_at": m[5] if m else None,
+        "fired_reason": m[6] if m else None,
+        "points": m[7] if m else 0,
+        "reprimands": m[8] if m else 0,
+        "mod_warnings": m[9] if m else 0,
         "punishments": [{"id":p[0],"user_id":p[1],"moderator_id":p[2],"rule":p[3],"reason":p[4],"action":p[5],"created_at":p[6]} for p in puns],
     }
+
+@app.get("/api/mod_events/{user_id}")
+async def mod_events(user_id: str):
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT event_type, description, created_at FROM mod_events WHERE user_id=%s ORDER BY id DESC LIMIT 50", (user_id,))
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"event_type":x[0],"description":x[1],"created_at":x[2]} for x in r]
+
+@app.get("/api/mod_punishments/{user_id}")
+async def mod_punishments(user_id: str):
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT moderator_id, kind, reason, created_at FROM mod_punishments WHERE user_id=%s ORDER BY id DESC", (user_id,))
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"moderator_id":x[0],"kind":x[1],"reason":x[2],"created_at":x[3]} for x in r]
+
+@app.get("/api/inactive")
+async def inactive_list():
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT id, user_id, start_date, end_date, duration, status, created_at FROM inactive_requests ORDER BY id DESC")
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"id":x[0],"user_id":x[1],"start_date":x[2],"end_date":x[3],"duration":x[4],"status":x[5],"created_at":x[6]} for x in r]
+
+@app.get("/api/mod_shop")
+async def mod_shop():
+    return {
+        "items": [
+            {"name": "Снятие выговора", "price": 100},
+            {"name": "Снятие предупреждения", "price": 50},
+            {"name": "VIP Пользователь 30 дней", "price": 150},
+            {"name": "VIP Пользователь 60 дней", "price": 250},
+            {"name": "VIP Пользователь 90 дней", "price": 350},
+            {"name": "VIP Пользователь навсегда", "price": 700},
+        ]
+    }
+
+@app.get("/api/sessions/{user_id}")
+async def sessions_list(user_id: str):
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT id, device, ip, created_at FROM mod_sessions WHERE user_id=%s ORDER BY id DESC", (user_id,))
+    r = cur.fetchall(); cur.close(); c.close()
+    return [{"id":x[0],"device":x[1],"ip":x[2],"created_at":x[3]} for x in r]
 
 @app.get("/api/user/{user_id}")
 async def user(user_id: str):
