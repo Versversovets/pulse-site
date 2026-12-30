@@ -328,4 +328,41 @@ async def index():
     with open("index.html", "r", encoding="utf-8") as f:
         return f.read()
 
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    with open("index.html", "r", encoding="utf-8") as f:
+        return f.read()
+
+@app.post("/api/mod_shop/buy")
+async def mod_shop_buy(request: Request):
+    body = await request.json()
+    uid = body.get("user_id")
+    item = body.get("item")
+    prices = {
+        "Снятие выговора": 100,
+        "Снятие предупреждения": 50,
+        "VIP Пользователь 30 дней": 150,
+        "VIP Пользователь 60 дней": 250,
+        "VIP Пользователь 90 дней": 350,
+        "VIP Пользователь навсегда": 700,
+    }
+    price = prices.get(item)
+    if not price:
+        return {"ok": False, "error": "Товар не найден"}
+    c = db(); cur = c.cursor()
+    cur.execute("SELECT points FROM moderators WHERE user_id=%s", (uid,))
+    row = cur.fetchone()
+    if not row or (row[0] or 0) < price:
+        cur.close(); c.close()
+        return {"ok": False, "error": "Недостаточно баллов"}
+    cur.execute("UPDATE moderators SET points = points - %s WHERE user_id=%s", (price, uid))
+    cur.execute("INSERT INTO mod_shop_purchases (user_id, item, price, created_at) VALUES (%s,%s,%s,%s)",
+                (uid, item, price, datetime.now().isoformat()))
+    if item == "Снятие выговора":
+        cur.execute("UPDATE moderators SET reprimands = GREATEST(reprimands - 1, 0) WHERE user_id=%s", (uid,))
+    elif item == "Снятие предупреждения":
+        cur.execute("UPDATE moderators SET mod_warnings = GREATEST(mod_warnings - 1, 0) WHERE user_id=%s", (uid,))
+    c.commit(); cur.close(); c.close()
+    return {"ok": True}
+
 ensure_schema()
