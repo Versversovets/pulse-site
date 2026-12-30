@@ -2,12 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Pulse — Панель модерации</title>
+<title>Pulse × Cerberus</title>
 <style>
   * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
   body {
-    margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif;
-    color: #e8e8ee; min-height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #e8e8ee;
     background:
       radial-gradient(circle at 15% 0%, rgba(120,80,255,0.25) 0%, transparent 40%),
       radial-gradient(circle at 85% 10%, rgba(255,70,120,0.2) 0%, transparent 40%),
@@ -15,8 +16,6 @@
       #0b0b12;
     overflow-x: hidden;
   }
-  .snowflake { position: fixed; top: -10px; color: #fff; opacity: 0.7; animation: fall linear infinite; pointer-events: none; z-index: 0; user-select: none; }
-  @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
 
   /* LOGIN */
   #login-screen {
@@ -69,7 +68,7 @@
   /* PANEL */
   #panel { display: none; min-height: 100vh; }
   .sidebar {
-    width: 240px; min-height: 100vh; background: #121218;
+    width: 250px; min-height: 100vh; background: #121218;
     border-right: 1px solid #23232e; padding: 18px 12px;
     display: flex; flex-direction: column; position: fixed; top: 0; left: 0;
     height: 100vh; z-index: 2;
@@ -91,7 +90,34 @@
   .cabinet .name { font-weight: 600; font-size: 14px; }
   .cabinet .sub { color: #8a8a9a; font-size: 12px; }
 
-  .main { margin-left: 240px; padding: 28px 36px; max-width: 1300px; }
+  .main { margin-left: 250px; padding: 0 36px 40px 36px; max-width: 1400px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 0 10px 0; position: sticky; top: 0; background: rgba(11,11,18,0.85); backdrop-filter: blur(8px); z-index: 5;
+  }
+  .topbar .greet { font-size: 20px; font-weight: 700; color: #fff; }
+  .topbar .greet span { color: #b78cff; }
+  .topbar .right { display: flex; align-items: center; gap: 10px; }
+  .topbar .icon-btn {
+    width: 36px; height: 36px; border-radius: 10px; background: #181822; border: 1px solid #23232e;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; color: #8a8a9a;
+  }
+  .topbar .icon-btn:hover { color: #fff; border-color: #3a3a5a; }
+  .topbar .profile-menu { position: relative; }
+  .topbar .profile-menu img { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #3a3a5a; cursor: pointer; }
+  .dropdown {
+    position: absolute; right: 0; top: 46px; width: 220px; background: #181822;
+    border: 1px solid #23232e; border-radius: 12px; padding: 10px; display: none; z-index: 10;
+  }
+  .dropdown.open { display: block; }
+  .dropdown .dd-head { display: flex; flex-direction: column; align-items: center; padding: 10px 0; border-bottom: 1px solid #23232e; }
+  .dropdown .dd-head img { width: 48px; height: 48px; border-radius: 50%; margin-bottom: 8px; }
+  .dropdown .dd-head b { font-size: 14px; color: #fff; }
+  .dropdown .dd-head span { font-size: 12px; color: #8a8a9a; }
+  .dropdown .dd-item { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; color: #e8e8ee; }
+  .dropdown .dd-item:hover { background: #232334; }
+  .dropdown .dd-item.red { color: #ff6b6b; }
+
   h1 { font-size: 24px; margin: 0 0 6px 0; font-weight: 700; background: linear-gradient(90deg, #b78cff, #ff6b9d); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .subtitle { color: #8a8a9a; font-size: 13px; margin-bottom: 22px; }
   .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -170,6 +196,82 @@
   .widget .item .t { flex: 1; }
   .widget .item .time { color: #5a5a6a; font-size: 12px; }
   .main-widgets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+
+  /* PROFILE TABS */
+  .tabs { display: flex; gap: 8px; margin: 18px 0 14px 0; flex-wrap: wrap; }
+  .tab {
+    padding: 8px 14px; border-radius: 8px; background: #181822; border: 1px solid #23232e;
+    cursor: pointer; font-size: 13px; color: #8a8a9a; transition: all 0.15s;
+  }
+  .tab:hover { color: #fff; border-color: #3a3a5a; }
+  .tab.active { background: #232334; color: #fff; border-color: #4a4aff; box-shadow: 0 0 12px rgba(74,74,255,0.25); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* BANNER UPLOAD */
+  .banner-box {
+    width: 100%; height: 150px; border-radius: 14px; margin-bottom: 14px;
+    background: linear-gradient(135deg, rgba(120,80,255,0.35), rgba(255,70,120,0.25)),
+                url('https://cdn.discordapp.com/embed/avatars/0.png');
+    background-size: cover; background-position: center; border: 1px solid #23232e;
+    position: relative; overflow: hidden;
+  }
+  .banner-box .banner-btn {
+    position: absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,0.6);
+    border: 1px solid #3a3a5a; border-radius: 8px; padding: 6px 12px; font-size: 12px;
+    cursor: pointer; color: #fff;
+  }
+
+  /* MODERATOR TABS */
+  .mod-tabs { display: flex; gap: 8px; margin: 10px 0 16px 0; }
+  .mod-tab {
+    padding: 9px 16px; border-radius: 10px; background: #181822; border: 1px solid #23232e;
+    cursor: pointer; font-size: 14px; color: #8a8a9a;
+  }
+  .mod-tab.active { background: #232334; color: #fff; border-color: #4a4aff; }
+
+  /* SHOP */
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+  .shop-item {
+    background: #14141c; border: 1px solid #23232e; border-radius: 14px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px; transition: transform 0.2s, border-color 0.2s;
+  }
+  .shop-item:hover { transform: translateY(-3px); border-color: rgba(178,102,255,0.6); box-shadow: 0 0 18px rgba(178,102,255,0.25); }
+  .shop-item .s-icon { width: 40px; height: 40px; border-radius: 10px; background: #232334; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .shop-item .s-name { font-size: 15px; font-weight: 700; color: #fff; }
+  .shop-item .s-price { font-size: 13px; color: #b78cff; }
+  .shop-item .s-buy { margin-top: auto; }
+
+  /* SETTINGS */
+  .settings-row { display: flex; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+  .settings-card {
+    background: #14141c; border: 1px solid #23232e; border-radius: 12px; padding: 16px;
+    flex: 1 1 280px;
+  }
+  .settings-card h3 { margin: 0 0 10px 0; font-size: 14px; color: #b78cff; text-transform: uppercase; letter-spacing: 1px; }
+  .theme-option, .lang-option {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px;
+  }
+  .theme-option:hover, .lang-option:hover { background: #1c1c26; }
+  .theme-option.active, .lang-option.active { background: #232334; color: #fff; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #4a4aff; display: inline-block; }
+  .dot.on { background: #4a4aff; }
+
+  /* LIGHT THEME */
+  body.light {
+    background: #f4f4f8; color: #1a1a24;
+  }
+  body.light .sidebar { background: #ffffff; border-right-color: #e0e0e8; }
+  body.light .main { color: #1a1a24; }
+  body.light .card, body.light .widget, body.light .roster-card, body.light .mod-card,
+  body.light .audit-card, body.light .profile-card, body.light .shop-item, body.light .settings-card,
+  body.light .tab, body.light .mod-tab, body.light .topbar .icon-btn {
+    background: #ffffff; border-color: #e0e0e8; color: #1a1a24;
+  }
+  body.light .topbar { background: rgba(244,244,248,0.85); }
+  body.light h1 { color: #1a1a24; -webkit-text-fill-color: #1a1a24; }
+  body.light .subtitle, body.light .card .label, body.light .roster-card .rc-role { color: #6a6a7a; }
 </style>
 </head>
 <body>
@@ -177,7 +279,7 @@
 <div id="login-screen">
   <div class="login-header">
     <div class="logo-big">📊</div>
-    <h1>Pulse</h1>
+    <h1>Pulse × Cerberus</h1>
     <div class="sub">Аналитика Discord серверов</div>
   </div>
   <div class="login-card">
@@ -199,28 +301,52 @@
 <div id="panel">
   <div class="sidebar">
     <div class="logo">Pulse</div>
-    <div class="nav-item active" data-sec="main" onclick="openSection('main')">Главная</div>
-    <div class="nav-item" data-sec="pun" onclick="openSection('pun')">Наказания</div>
-    <div class="nav-item" data-sec="roster" onclick="openSection('roster')">Модераторы</div>
-    <div class="nav-item" data-sec="audit" onclick="openSection('audit')">Журнал аудита</div>
-    <div class="nav-item" data-sec="search" onclick="openSection('search')">Поиск</div>
+    <div class="nav-item active" data-sec="main" onclick="openSection('main')">🏠 Главная</div>
+    <div class="nav-item" data-sec="profile" onclick="openSection('profile')">👤 Мой профиль</div>
+    <div class="nav-item" data-sec="mods" onclick="openSection('mods')">🛡️ Модераторы</div>
+    <div class="nav-item" data-sec="inactive" onclick="openSection('inactive')">⏳ Неактивы</div>
+    <div class="nav-item" data-sec="shop" onclick="openSection('shop')">🛍️ Магазин</div>
+    <div class="nav-item" data-sec="audit" onclick="openSection('audit')">📜 Журнал аудита</div>
+    <div class="nav-item" data-sec="search" onclick="openSection('search')">🔍 Поиск</div>
     <div class="sidebar-bottom">
-      <div class="cabinet" onclick="openSection('cabinet')">
+      <div class="cabinet" onclick="openSection('settings')">
         <img id="side-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png">
         <div>
           <div class="name" id="side-name">...</div>
-          <div class="sub">Личный кабинет</div>
+          <div class="sub">Настройки</div>
         </div>
       </div>
     </div>
   </div>
 
   <div class="main">
+    <div class="topbar">
+      <div class="greet">Добрый день, <span id="greet-name">...</span></div>
+      <div class="right">
+        <div class="icon-btn" title="ADHD">ADHD</div>
+        <div class="icon-btn" onclick="openSection('search')">🔍</div>
+        <div class="icon-btn">🔔</div>
+        <div class="profile-menu">
+          <img id="top-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png" onclick="toggleDropdown()">
+          <div class="dropdown" id="profile-dropdown">
+            <div class="dd-head">
+              <img id="dd-avatar" src="https://cdn.discordapp.com/embed/avatars/0.png">
+              <b id="dd-name">...</b>
+              <span id="dd-role">...</span>
+            </div>
+            <div class="dd-item" onclick="openSection('profile')">👤 Мой профиль</div>
+            <div class="dd-item" onclick="openSection('settings')">⚙️ Настройки</div>
+            <div class="dd-item red" onclick="logout()">🚪 Выйти</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="section active" id="sec-main">
-      <h1>Панель модерации</h1>
+      <h1>Главная</h1>
       <div class="subtitle">Сводка по серверу</div>
       <div class="cards" id="cards"></div>
-      <div class="main-widgets-grid" id="main-widgets">
+      <div class="main-widgets-grid">
         <div class="widget"><h3>📊 Последние наказания</h3><div id="main-pun"></div></div>
         <div class="widget"><h3>🏆 Топ модераторов</h3><div id="main-top-mods"></div></div>
         <div class="widget"><h3>📜 Последние события аудита</h3><div id="main-audit"></div></div>
@@ -228,16 +354,33 @@
       </div>
     </div>
 
-    <div class="section" id="sec-pun">
-      <h1>Наказания</h1>
-      <div class="subtitle">Все выданные наказания</div>
-      <table><thead><tr><th>ID</th><th>Нарушитель</th><th>Модератор</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead><tbody id="pun-body"></tbody></table>
+    <div class="section" id="sec-profile">
+      <h1>Мой профиль</h1>
+      <div class="subtitle">Твой профиль в системе</div>
+      <div id="profile-content"></div>
     </div>
 
-    <div class="section" id="sec-roster">
+    <div class="section" id="sec-mods">
       <h1>Модераторы</h1>
-      <div class="subtitle">Иерархия администрации</div>
-      <div id="roster-content"></div>
+      <div class="subtitle">Состав модерации</div>
+      <div class="mod-tabs">
+        <div class="mod-tab active" data-status="active" onclick="loadModsTab('active')">Активные</div>
+        <div class="mod-tab" data-status="inactive" onclick="loadModsTab('inactive')">Неактив</div>
+        <div class="mod-tab" data-status="fired" onclick="loadModsTab('fired')">Снят</div>
+      </div>
+      <div id="mods-content"></div>
+    </div>
+
+    <div class="section" id="sec-inactive">
+      <h1>Неактивы</h1>
+      <div class="subtitle">Заявки на неактив</div>
+      <div id="inactive-content"></div>
+    </div>
+
+    <div class="section" id="sec-shop">
+      <h1>Магазин</h1>
+      <div class="subtitle">Потрать баллы на привилегии</div>
+      <div id="shop-content"></div>
     </div>
 
     <div class="section" id="sec-audit">
@@ -256,11 +399,24 @@
       <div id="search-result"></div>
     </div>
 
-    <div class="section" id="sec-cabinet">
-      <h1>Личный кабинет</h1>
-      <div class="subtitle">Твой профиль в системе</div>
-      <div id="cabinet-content"></div>
+    <div class="section" id="sec-settings">
+      <h1>Настройки</h1>
+      <div class="subtitle">Внешний вид и язык</div>
+      <div class="settings-row">
+        <div class="settings-card">
+          <h3>Режим</h3>
+          <div class="theme-option" onclick="setTheme('dark')"><span>Тёмная</span><span class="dot" id="dot-dark"></span></div>
+          <div class="theme-option" onclick="setTheme('light')"><span>Светлая</span><span class="dot" id="dot-light"></span></div>
+        </div>
+        <div class="settings-card">
+          <h3>Язык</h3>
+          <div class="lang-option" onclick="setLang('ru')"><span>🇷🇺 Русский</span><span class="dot" id="dot-ru"></span></div>
+          <div class="lang-option" onclick="setLang('en')"><span>🇬🇧 English</span><span class="dot" id="dot-en"></span></div>
+          <div class="lang-option" onclick="setLang('uk')"><span>🇺🇦 Українська</span><span class="dot" id="dot-uk"></span></div>
+        </div>
+      </div>
     </div>
+
   </div>
 </div>
 
@@ -278,25 +434,40 @@ const HIERARCHY = [
   { role: "Модератор", color: "#4affa0" }
 ];
 let myId = null;
+let currentModsStatus = 'active';
 
-function getMyRole(list) {
-  const m = list.find(x => x.user_id === myId);
-  return m ? m.role : null;
+function toggleDropdown() {
+  document.getElementById('profile-dropdown').classList.toggle('open');
 }
-function rankIndex(role) { return HIERARCHY.findIndex(h => h.role === role); }
-function canEdit(targetRole, myRole) {
-  if (!myRole) return false;
-  const mi = rankIndex(myRole), ti = rankIndex(targetRole);
-  if (mi === -1 || ti === -1) return false;
-  return mi < ti;
+function logout() {
+  document.cookie = "discord_user=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+  location.reload();
+}
+function setTheme(t) {
+  document.body.classList.toggle('light', t === 'light');
+  localStorage.setItem('theme', t);
+  updateDots();
+}
+function setLang(l) {
+  localStorage.setItem('lang', l);
+  updateDots();
+}
+function updateDots() {
+  const t = localStorage.getItem('theme') || 'dark';
+  const l = localStorage.getItem('lang') || 'ru';
+  ['dark','light'].forEach(x => document.getElementById('dot-'+x)?.classList.toggle('on', t === x));
+  ['ru','en','uk'].forEach(x => document.getElementById('dot-'+x)?.classList.toggle('on', l === x));
 }
 
 function openSection(name) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.sec === name));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
-  if (name === 'roster') loadRoster();
+  if (name === 'profile') loadProfile();
+  if (name === 'mods') loadModsTab(currentModsStatus);
+  if (name === 'inactive') loadInactive();
+  if (name === 'shop') loadShop();
   if (name === 'audit') loadAudit();
-  if (name === 'cabinet') loadCabinet();
+  document.getElementById('profile-dropdown').classList.remove('open');
 }
 
 async function getUser(id) {
@@ -326,6 +497,19 @@ function actionBadge(action) {
 async function load() {
   document.getElementById("login-screen").style.display = "none";
   document.getElementById("panel").style.display = "block";
+
+  const myU = await getUser(myId);
+  document.getElementById("greet-name").textContent = myU.username;
+  document.getElementById("side-avatar").src = myU.avatar;
+  document.getElementById("side-name").textContent = myU.username;
+  document.getElementById("top-avatar").src = myU.avatar;
+  document.getElementById("dd-avatar").src = myU.avatar;
+  document.getElementById("dd-name").textContent = myU.username;
+
+  const list = await (await fetch("/api/moderators")).json();
+  const meMod = list.find(x => x.user_id === myId);
+  if (meMod) document.getElementById("dd-role").textContent = meMod.role;
+
   const s = await (await fetch("/api/stats")).json();
   document.getElementById("cards").innerHTML = `
     <div class="card"><div class="label">Наказаний</div><b>${s.punishments}</b></div>
@@ -342,8 +526,7 @@ async function load() {
   </div>`));
   document.getElementById("main-pun").innerHTML = punMini.join("") || "<div style='color:#8a8a9a'>Нет наказаний</div>";
 
-  const mods = await (await fetch("/api/moderators")).json();
-  const modMini = await Promise.all(mods.slice(0, 5).map(async m => `<div class="item">
+  const modMini = await Promise.all(list.slice(0, 5).map(async m => `<div class="item">
     ${await renderUser(m.user_id)}
     <div class="t">${m.role}</div>
   </div>`));
@@ -360,150 +543,23 @@ async function load() {
   pun.forEach(p => { if (!seen.has(p.user_id)) { seen.add(p.user_id); usersMini.push(p.user_id); } });
   const uRows = await Promise.all(usersMini.slice(0, 5).map(async uid => `<div class="item">${await renderUser(uid)}</div>`));
   document.getElementById("main-users").innerHTML = uRows.join("") || "<div style='color:#8a8a9a'>Нет пользователей</div>";
-
-  const punRowsFull = await Promise.all(pun.map(async p => `<tr>
-    <td>${p.id}</td><td>${await renderUser(p.user_id)}</td><td>${await renderUser(p.moderator_id)}</td>
-    <td>${p.rule}</td><td>${actionBadge(p.action)}</td><td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
-  </tr>`));
-  document.getElementById("pun-body").innerHTML = punRowsFull.join("");
 }
 
-async function loadRoster() {
-  const list = await (await fetch("/api/moderators")).json();
-  const byRole = {};
-  list.forEach(m => { if (!byRole[m.role]) byRole[m.role] = []; byRole[m.role].push(m); });
-  let html = "";
-  let idx = 1;
-  for (const h of HIERARCHY) {
-    const arr = byRole[h.role];
-    if (!arr || !arr.length) continue;
-    html += `<div class="roster-header"><div class="rank-num">${idx}</div>${h.role} (${arr.length})</div><div class="hierarchy-list">`;
-    for (const m of arr) {
-      const u = await getUser(m.user_id);
-      html += `<div class="roster-card" style="--stripe:${h.color}" onclick="showModerator('${m.user_id}')">
-        <div class="rc-top"><img src="${u.avatar}"><div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div></div>
-        <div class="rc-id">ID: ${m.user_id}</div>
-      </div>`;
-    }
-    html += `</div>`;
-    idx++;
-  }
-  document.getElementById("roster-content").innerHTML = html || "<div style='color:#8a8a9a'>Нет модераторов</div>";
-}
-
-async function showModerator(userId) {
-  const d = await (await fetch(`/api/moderator/${userId}`)).json();
-  if (d.error) return;
-  const u = await getUser(userId);
-  const list = await (await fetch("/api/moderators")).json();
-  const myRole = getMyRole(list);
-  const editable = canEdit(d.role, myRole);
-
-  const dateVal = (iso) => iso ? iso.slice(0, 16) : "";
-  const editBlock = editable ? `<div style="margin-top:14px">
-    <b>Редактировать профиль</b><br>
-    <label style="font-size:12px;color:#8a8a9a">Должность</label>
-    <select id="role-select" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-      ${HIERARCHY.map(h => `<option ${h.role===d.role?'selected':''}>${h.role}</option>`).join("")}
-    </select>
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Дата назначения</label>
-    <input type="datetime-local" id="promoted-input" value="${dateVal(d.promoted_at)}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Дата повышения</label>
-    <input type="datetime-local" id="promotion-input" value="${dateVal(d.last_promotion)}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Всего наказаний</label>
-    <input type="number" id="total-input" value="${d.total_punishments}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Предупреждений</label>
-    <input type="number" id="warns-input" value="${d.warns_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Мутов</label>
-    <input type="number" id="mutes-input" value="${d.mutes_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Банов</label>
-    <input type="number" id="bans-input" value="${d.bans_given}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Сбросов ника</label>
-    <input type="number" id="nicks-input" value="${d.nick_resets}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Заметка</label>
-    <textarea id="note-input" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e;min-height:60px">${d.note || ''}</textarea>
-    <button class="btn" style="margin-top:10px;width:100%" onclick="saveModerator('${userId}')">Сохранить</button>
-  </div>` : "";
-
-  const rows = await Promise.all((d.punishments || []).map(async p => `<tr>
-    <td>${await renderUser(p.user_id)}</td><td>${p.rule}</td><td>${actionBadge(p.action)}</td>
-    <td>${new Date(p.created_at).toLocaleString('ru-RU')}</td>
-  </tr>`));
-
-  document.getElementById("roster-content").innerHTML = `
-    <div class="mod-card">
-      <div class="mod-left">
-        <img src="${u.avatar}">
-        <div class="mname">${u.username}</div>
-        <div class="mrole">${d.role}</div>
-        <div class="mfield"><span>Назначен</span><span>${d.promoted_at ? new Date(d.promoted_at).toLocaleDateString('ru-RU') : '—'}</span></div>
-        <div class="mfield"><span>Повышен</span><span>${d.last_promotion ? new Date(d.last_promotion).toLocaleDateString('ru-RU') : '—'}</span></div>
-        <div class="mfield"><span>Наказаний</span><span>${d.total_punishments}</span></div>
-        <div class="mfield"><span>Предупреждений</span><span>${d.warns_given}</span></div>
-        <div class="mfield"><span>Мутов</span><span>${d.mutes_given}</span></div>
-        <div class="mfield"><span>Банов</span><span>${d.bans_given}</span></div>
-        <div class="mfield"><span>Сбросов ника</span><span>${d.nick_resets}</span></div>
-        ${d.note ? `<div class="mfield"><span>Заметка</span><span>${d.note}</span></div>` : ""}
-        ${editBlock}
-      </div>
-      <div class="mod-right">
-        <h3>Выданные наказания</h3>
-        <table><thead><tr><th>Нарушитель</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead>
-        <tbody>${rows.join("") || "<tr><td colspan='4' style='text-align:center;color:#8a8a9a'>Нет наказаний</td></tr>"}</tbody></table>
-      </div>
-    </div>`;
-}
-
-async function saveModerator(userId) {
-  const payload = {
-    role: document.getElementById("role-select").value,
-    promoted_at: document.getElementById("promoted-input").value || null,
-    last_promotion: document.getElementById("promotion-input").value || null,
-    total_punishments: parseInt(document.getElementById("total-input").value) || 0,
-    warns_given: parseInt(document.getElementById("warns-input").value) || 0,
-    mutes_given: parseInt(document.getElementById("mutes-input").value) || 0,
-    bans_given: parseInt(document.getElementById("bans-input").value) || 0,
-    nick_resets: parseInt(document.getElementById("nicks-input").value) || 0,
-    note: document.getElementById("note-input").value
-  };
-  await fetch(`/api/moderator/${userId}/update`, {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(payload)
-  });
-  showModerator(userId);
-}
-
-async function loadAudit() {
-  const d = await (await fetch("/api/audit")).json();
-  if (!d.entries || !d.entries.length) {
-    document.getElementById("audit-content").innerHTML = "<div style='color:#8a8a9a'>Нет записей</div>";
-    return;
-  }
-  const actionNames = {
-    1: "Создал канал", 10: "Создал канал", 11: "Удалил канал", 20: "Изменил роли участника",
-    22: "Обновил роль", 25: "Обновил роль", 30: "Создал роль", 31: "Удалил роль", 40: "Пригласил участника",
-    42: "Кикнул участника", 72: "Удалил сообщение", 73: "Удалил сообщения", 80: "Забанил участника",
-    81: "Разбанил участника", 82: "Разбанил участника", 110: "Изменил ник"
-  };
-  document.getElementById("audit-content").innerHTML = d.entries.map(e => `
-    <div class="audit-card">
-      <img src="${e.avatar}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
-      <div class="a-text"><b>${e.username}</b> — ${actionNames[e.action_type] || 'Действие ' + e.action_type}
-        ${e.target_id ? `(объект: ${e.target_id})` : ''}
-        ${e.reason ? `<br><span style="color:#8a8a9a">Причина: ${e.reason}</span>` : ''}
-      </div>
-    </div>
-  `).join("");
-}
-
-async function loadCabinet() {
-  if (!myId) { document.getElementById("cabinet-content").innerHTML = "Не авторизован"; return; }
+async function loadProfile() {
+  if (!myId) return;
   const u = await getUser(myId);
   const d = await (await fetch(`/api/moderator/${myId}`)).json();
   const ud = await (await fetch(`/api/user/${myId}`)).json();
-  const family = ud.family_name ? `<div class="stats"><span>Семья: <b>${ud.family_name}</b></span></div>` : "";
-  document.getElementById("cabinet-content").innerHTML = `
-    ${ud.profile_banner ? `<img src="${ud.profile_banner}" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:12px">` : ""}
+  const events = await (await fetch(`/api/mod_events/${myId}`)).json();
+  const puns = await (await fetch(`/api/mod_punishments/${myId}`)).json();
+  const sessions = await (await fetch(`/api/sessions/${myId}`)).json();
+  const family = ud.family_name ? `<span>Семья: <b>${ud.family_name}</b></span>` : "";
+
+  document.getElementById("profile-content").innerHTML = `
+    <div class="banner-box" id="banner-box" style="background-image:url('${ud.profile_banner || ''}')">
+      <div class="banner-btn" onclick="document.getElementById('banner-file').click()">📷 Изменить обложку</div>
+      <input type="file" id="banner-file" style="display:none" accept="image/*" onchange="uploadBanner(this)">
+    </div>
     <div class="profile-card">
       <img src="${ud.profile_avatar || u.avatar}">
       <div class="info">
@@ -517,26 +573,106 @@ async function loadCabinet() {
           <span>Уровень: <b>${ud.level||0}</b></span>
           <span>XP: <b>${ud.xp||0}</b></span>
           <span>Предупреждений: <b>${ud.warnings||0}</b></span>
+          ${family}
         </div>
-        ${family}
         ${d.role ? `<div class="stats" style="margin-top:8px">
-          <span>Наказаний: <b>${d.total_punishments}</b></span>
-          <span>Предупреждений: <b>${d.warns_given}</b></span>
-          <span>Мутов: <b>${d.mutes_given}</b></span>
-          <span>Банов: <b>${d.bans_given}</b></span>
+          <span>Баллы: <b>${d.points||0}</b></span>
+          <span>Выговоры: <b>${d.reprimands||0}</b></span>
+          <span>Предупреждения модератору: <b>${d.mod_warnings||0}</b></span>
+          <span>Наказаний: <b>${d.total_punishments||0}</b></span>
         </div>` : ""}
       </div>
     </div>
-    <div style="margin-top:16px">
-      <b>Редактировать профиль</b><br>
-      <label style="font-size:12px;color:#8a8a9a">О себе</label>
-      <textarea id="cab-comment" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e;min-height:60px">${ud.profile_comment || ''}</textarea>
-      <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Аватарка (URL)</label>
-      <input type="text" id="cab-avatar" value="${ud.profile_avatar || ''}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-      <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Баннер (URL)</label>
-      <input type="text" id="cab-banner" value="${ud.profile_banner || ''}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
-      <button class="btn" style="margin-top:10px;width:100%" onclick="saveProfile()">Сохранить</button>
-    </div>`;
+
+    <div class="tabs">
+      <div class="tab active" data-tab="info" onclick="openProfileTab('info')">👤 Профиль</div>
+      <div class="tab" data-tab="pun" onclick="openProfileTab('pun')">⚖️ Наказания (${puns.length})</div>
+      <div class="tab" data-tab="inact" onclick="openProfileTab('inact')">⏳ Неактивы</div>
+      <div class="tab" data-tab="stats" onclick="openProfileTab('stats')">📊 Статистика</div>
+      <div class="tab" data-tab="hist" onclick="openProfileTab('hist')">🕘 История событий</div>
+      <div class="tab" data-tab="sess" onclick="openProfileTab('sess')">🔐 Аккаунт и сеансы</div>
+    </div>
+
+    <div class="tab-content active" id="tab-info">
+      <div class="widget">
+        <h3>Информация</h3>
+        <div class="item"><div class="t">Discord ID</div><div>${myId}</div></div>
+        <div class="item"><div class="t">Должность</div><div>${d.role || "—"}</div></div>
+        <div class="item"><div class="t">Дата назначения</div><div>${d.promoted_at ? new Date(d.promoted_at).toLocaleDateString('ru-RU') : "—"}</div></div>
+        <div class="item"><div class="t">Последнее повышение</div><div>${d.last_promotion ? new Date(d.last_promotion).toLocaleDateString('ru-RU') : "—"}</div></div>
+        <div class="item"><div class="t">Медали</div><div>Скоро..</div></div>
+      </div>
+      <div style="margin-top:16px">
+        <b>Редактировать профиль</b><br>
+        <label style="font-size:12px;color:#8a8a9a">О себе</label>
+        <textarea id="cab-comment" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e;min-height:60px">${ud.profile_comment || ''}</textarea>
+        <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Аватарка (URL)</label>
+        <input type="text" id="cab-avatar" value="${ud.profile_avatar || ''}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+        <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Баннер (URL)</label>
+        <input type="text" id="cab-banner" value="${ud.profile_banner || ''}" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+        <button class="btn" style="margin-top:10px;width:100%" onclick="saveProfile()">Сохранить</button>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-pun">
+      <div class="widget">
+        <h3>Наказания модератору</h3>
+        ${puns.length ? puns.map(p => `<div class="item"><div class="t">${p.kind === 'reprimand' ? '⚠️ Выговор' : '⚠️ Предупреждение'} — ${p.reason}</div><div class="time">${new Date(p.created_at).toLocaleString('ru-RU')}</div></div>`).join("") : "<div style='color:#8a8a9a'>Нет наказаний</div>"}
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-inact">
+      <div class="widget">
+        <h3>Неактивы</h3>
+        <div style="color:#8a8a9a">Подать заявку можно командой <code>/inactive</code> в боте.</div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-stats">
+      <div class="widget">
+        <h3>Статистика за неделю</h3>
+        <div class="item"><div class="t">Наказаний</div><div>${d.total_punishments || 0}</div></div>
+        <div class="item"><div class="t">Предупреждений выдано</div><div>${d.warns_given || 0}</div></div>
+        <div class="item"><div class="t">Мутов</div><div>${d.mutes_given || 0}</div></div>
+        <div class="item"><div class="t">Банов</div><div>${d.bans_given || 0}</div></div>
+        <div class="item"><div class="t">Баллы</div><div>${d.points || 0}</div></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-hist">
+      <div class="widget">
+        <h3>История событий</h3>
+        ${events.length ? events.map(e => `<div class="item"><div class="t">${e.description}</div><div class="time">${new Date(e.created_at).toLocaleString('ru-RU')}</div></div>`).join("") : "<div style='color:#8a8a9a'>Нет событий</div>"}
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-sess">
+      <div class="widget">
+        <h3>Активные сеансы</h3>
+        ${sessions.length ? sessions.map(s => `<div class="item"><div class="t">${s.device || 'Устройство'} — ${s.ip || 'IP'}</div><div class="time">${new Date(s.created_at).toLocaleString('ru-RU')}</div></div>`).join("") : "<div style='color:#8a8a9a'>Нет сеансов</div>"}
+      </div>
+    </div>
+  `;
+}
+
+function openProfileTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + tab));
+}
+
+async function uploadBanner(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const ud = await (await fetch(`/api/user/${myId}`)).json();
+    await fetch("/api/profile/update", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ user_id: myId, comment: ud.profile_comment || "", avatar: ud.profile_avatar || "", banner: reader.result })
+    });
+    loadProfile();
+  };
+  reader.readAsDataURL(file);
 }
 
 async function saveProfile() {
@@ -549,7 +685,161 @@ async function saveProfile() {
       banner: document.getElementById("cab-banner").value
     })
   });
-  loadCabinet();
+  loadProfile();
+}
+
+async function loadModsTab(status) {
+  currentModsStatus = status;
+  document.querySelectorAll('.mod-tab').forEach(t => t.classList.toggle('active', t.dataset.status === status));
+  const list = await (await fetch("/api/moderators")).json();
+  const filtered = list.filter(m => (m.status || 'active') === status);
+  let html = "";
+  if (!filtered.length) {
+    document.getElementById("mods-content").innerHTML = "<div style='color:#8a8a9a'>Нет модераторов</div>";
+    return;
+  }
+  if (status === 'active') {
+    let idx = 1;
+    for (const h of HIERARCHY) {
+      const arr = filtered.filter(m => m.role === h.role);
+      if (!arr.length) continue;
+      html += `<div class="roster-header"><div class="rank-num">${idx}</div>${h.role} (${arr.length})</div><div class="hierarchy-list">`;
+      for (const m of arr) {
+        const u = await getUser(m.user_id);
+        html += `<div class="roster-card" style="--stripe:${h.color}" onclick="showModerator('${m.user_id}')">
+          <div class="rc-top"><img src="${u.avatar}"><div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div></div>
+          <div class="rc-id">ID: ${m.user_id}</div>
+        </div>`;
+      }
+      html += `</div>`;
+      idx++;
+    }
+  } else if (status === 'inactive') {
+    html += `<div class="hierarchy-list">`;
+    for (const m of filtered) {
+      const u = await getUser(m.user_id);
+      html += `<div class="roster-card" style="--stripe:#ffd166" onclick="showModerator('${m.user_id}')">
+        <div class="rc-top"><img src="${u.avatar}"><div><div class="rc-name">${u.username}</div><div class="rc-role">${m.role}</div></div></div>
+      </div>`;
+    }
+    html += `</div>`;
+  } else {
+    html += `<div class="hierarchy-list">`;
+    for (const m of filtered) {
+      const u = await getUser(m.user_id);
+      html += `<div class="roster-card" style="--stripe:#ff3b3b" onclick="showModerator('${m.user_id}')">
+        <div class="rc-top"><img src="${u.avatar}"><div><div class="rc-name">${u.username}</div><div class="rc-role">Снят: ${m.fired_reason || '—'}</div></div></div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  document.getElementById("mods-content").innerHTML = html;
+}
+
+async function showModerator(userId) {
+  const d = await (await fetch(`/api/moderator/${userId}`)).json();
+  if (d.error) return;
+  const u = await getUser(userId);
+  const list = await (await fetch("/api/moderators")).json();
+  const meMod = list.find(x => x.user_id === myId);
+  const myRole = meMod ? meMod.role : null;
+  const myIdx = HIERARCHY.findIndex(h => h.role === myRole);
+  const targetIdx = HIERARCHY.findIndex(h => h.role === d.role);
+  const editable = myIdx !== -1 && targetIdx !== -1 && myIdx < targetIdx;
+
+  const editBlock = editable ? `<div style="margin-top:14px">
+    <b>Редактировать</b><br>
+    <label style="font-size:12px;color:#8a8a9a">Должность</label>
+    <select id="role-select" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e">
+      ${HIERARCHY.map(h => `<option ${h.role===d.role?'selected':''}>${h.role}</option>`).join("")}
+    </select>
+    <label style="font-size:12px;color:#8a8a9a;display:block;margin-top:8px">Заметка</label>
+    <textarea id="note-input" style="width:100%;padding:8px;border-radius:6px;margin-top:4px;background:#181822;color:#fff;border:1px solid #23232e;min-height:60px">${d.note || ''}</textarea>
+    <button class="btn" style="margin-top:10px;width:100%" onclick="saveModerator('${userId}')">Сохранить</button>
+  </div>` : "";
+
+  document.getElementById("mods-content").innerHTML = `
+    <div class="mod-card">
+      <div class="mod-left">
+        <img src="${u.avatar}">
+        <div class="mname">${u.username}</div>
+        <div class="mrole">${d.role}</div>
+        <div class="mfield"><span>Назначен</span><span>${d.promoted_at ? new Date(d.promoted_at).toLocaleDateString('ru-RU') : '—'}</span></div>
+        <div class="mfield"><span>Повышен</span><span>${d.last_promotion ? new Date(d.last_promotion).toLocaleDateString('ru-RU') : '—'}</span></div>
+        <div class="mfield"><span>Баллы</span><span>${d.points||0}</span></div>
+        <div class="mfield"><span>Выговоры</span><span>${d.reprimands||0}</span></div>
+        <div class="mfield"><span>Предупреждения</span><span>${d.mod_warnings||0}</span></div>
+        <div class="mfield"><span>Наказаний</span><span>${d.total_punishments||0}</span></div>
+        ${d.note ? `<div class="mfield"><span>Заметка</span><span>${d.note}</span></div>` : ""}
+        ${editBlock}
+      </div>
+      <div class="mod-right">
+        <h3>Выданные наказания</h3>
+        <table><thead><tr><th>Нарушитель</th><th>Правило</th><th>Наказание</th><th>Когда</th></tr></thead>
+        <tbody>${(d.punishments||[]).length ? (await Promise.all(d.punishments.map(async p => `<tr><td>${await renderUser(p.user_id)}</td><td>${p.rule}</td><td>${actionBadge(p.action)}</td><td>${new Date(p.created_at).toLocaleString('ru-RU')}</td></tr>`))).join("") : "<tr><td colspan='4' style='text-align:center;color:#8a8a9a'>Нет наказаний</td></tr>"}</tbody></table>
+      </div>
+    </div>
+  `;
+}
+
+async function saveModerator(userId) {
+  const role = document.getElementById("role-select").value;
+  const note = document.getElementById("note-input").value;
+  await fetch(`/api/moderator/${userId}/update`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ role, note })
+  });
+  showModerator(userId);
+}
+
+async function loadInactive() {
+  const list = await (await fetch("/api/inactive")).json();
+  if (!list.length) { document.getElementById("inactive-content").innerHTML = "<div style='color:#8a8a9a'>Заявок нет</div>"; return; }
+  document.getElementById("inactive-content").innerHTML = `<table>
+    <thead><tr><th>Пользователь</th><th>Начало</th><th>Конец</th><th>Статус</th></tr></thead>
+    <tbody>${(await Promise.all(list.map(async r => `<tr>
+      <td>${await renderUser(r.user_id)}</td>
+      <td>${r.start_date}</td>
+      <td>${r.end_date}</td>
+      <td>${r.status}</td>
+    </tr>`))).join("")}</tbody></table>`;
+}
+
+async function loadShop() {
+  const d = await (await fetch("/api/mod_shop")).json();
+  const u = await (await fetch(`/api/moderator/${myId}`)).json();
+  document.getElementById("shop-content").innerHTML = `
+    <div style="margin-bottom:12px;color:#b78cff">Ваш баланс: <b>${u.points||0}</b> баллов</div>
+    <div class="shop-grid">
+      ${d.items.map(it => `<div class="shop-item">
+        <div class="s-icon">🛍️</div>
+        <div class="s-name">${it.name}</div>
+        <div class="s-price">${it.price} баллов</div>
+        <div class="s-buy"><button class="btn" onclick="buyShop('${it.name}')">Купить</button></div>
+      </div>`).join("")}
+    </div>`;
+}
+
+async function buyShop(item) {
+  await fetch("/api/mod_shop/buy", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ user_id: myId, item })
+  });
+  loadShop();
+}
+
+async function loadAudit() {
+  const d = await (await fetch("/api/audit")).json();
+  if (!d.entries || !d.entries.length) {
+    document.getElementById("audit-content").innerHTML = "<div style='color:#8a8a9a'>Нет записей</div>";
+    return;
+  }
+  document.getElementById("audit-content").innerHTML = d.entries.map(e => `
+    <div class="audit-card">
+      <img src="${e.avatar}" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+      <div class="a-text"><b>${e.username}</b> — действие ${e.action_type}</div>
+    </div>
+  `).join("");
 }
 
 async function searchUser() {
@@ -566,7 +856,6 @@ async function searchUser() {
         <span>Энергия: <b>${r.energy}</b></span><span>Уровень: <b>${r.level}</b></span>
         <span>XP: <b>${r.xp}</b></span><span>Сообщений: <b>${r.messages_count}</b></span>
         <span>Предупреждений: <b>${r.warnings}</b></span>
-        ${r.family_name ? `<span>Семья: <b>${r.family_name}</b></span>` : ""}
       </div></div></div>`;
     return;
   }
@@ -585,36 +874,16 @@ async function loginByCode() {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({ code })
   })).json();
-  if (r.ok) {
-    location.reload();
-  } else {
-    err.textContent = r.error || "Ошибка входа";
-  }
+  if (r.ok) location.reload();
+  else err.textContent = r.error || "Ошибка входа";
 }
-
-function createSnowflakes() {
-  const symbols = ["❄", "❅", "❆", "•"];
-  for (let i = 0; i < 35; i++) {
-    const el = document.createElement("div");
-    el.className = "snowflake";
-    el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
-    el.style.left = Math.random() * 100 + "vw";
-    el.style.fontSize = (Math.random() * 14 + 10) + "px";
-    el.style.animationDuration = (Math.random() * 8 + 6) + "s";
-    el.style.animationDelay = (Math.random() * 6) + "s";
-    el.style.opacity = Math.random() * 0.6 + 0.2;
-    document.body.appendChild(el);
-  }
-}
-createSnowflakes();
 
 (async () => {
+  updateDots();
+  document.body.classList.toggle('light', (localStorage.getItem('theme') || 'dark') === 'light');
   const r = await (await fetch("/api/session")).json();
   if (r.logged_in) {
     myId = r.user_id;
-    const u = await getUser(myId);
-    document.getElementById("side-avatar").src = u.avatar;
-    document.getElementById("side-name").textContent = u.username;
     load();
   }
 })();
